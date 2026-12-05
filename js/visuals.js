@@ -43,7 +43,7 @@ const VIS = {
     notes.forEach(([v, c]) => {
       const grp = h('div.notegrp');
       const show = Math.min(c, 6);
-      for (let k = 0; k < show; k++) grp.append(h('div.note', { style: { background: col[v] || '#888', marginLeft: k ? '-46px' : '0', transform: `rotate(${(k - show / 2) * 3}deg)` } }, h('b', fmt(v)), h('small', 'so‘m')));
+      for (let k = 0; k < show; k++) grp.append(h('div.bnote', { style: { background: col[v] || '#888', marginLeft: k ? '-46px' : '0', transform: `rotate(${(k - show / 2) * 3}deg)` } }, h('b', fmt(v)), h('small', 'so‘m')));
       if (c > 1) grp.append(h('div.notecount', '× ' + c));
       d.append(grp);
     });

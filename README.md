@@ -21,6 +21,26 @@
 * **O‘yinlar maydoni:** Tezkor hisob, Taqqoslash poygasi, Bozorda xarid (kupyuralar bilan to‘lash), Sharlar, Soat ustasi.
 * **Ota-ona / o‘qituvchi paneli:** mavzular bo‘yicha aniqlik, zaif mavzular, “Xatolar ustida ishlash”, barcha darslarni ochish (o‘qituvchi rejimi), bir nechta o‘yinchi profili.
 
+## 2-versiya: 3D, musiqa va ovoz
+
+* **3D dunyo** (three.js): osmonda suzuvchi O‘zbekiston oroli — Registon, Kalon minorasi, teleminora, Chimyon, Xiva qal’asi, daryolar, archazorlar, 3D poyezd va bulutlar. Barmoq bilan surish/aylantirish, bekatni bosish mumkin.
+* **3D tuyacha Bo‘tajon** (ikki o‘rkachli, do‘ppili) — quvonadi, xafa bo‘ladi, gapiradi; **3D devlar bilan jang** (to‘g‘ri javob — sehrli shar devga uriladi).
+* **Musiqa**: xarita, dars va jang uchun alohida o‘zbekona kuylar (doira, dutor, nay) — brauzerda real vaqtda sintez qilinadi, fayl kerak emas.
+* **Ovoz**: topshiriqlar va Bo‘tajonning gaplari o‘qiladi.
+  - `audio/uz.json`, `audio/ru.json` bo‘lsa — neyron ovoz (Colab’da yaratiladi, pastga qarang);
+  - bo‘lmasa — brauzerning eng tabiiy ovozi (Microsoft Edge’da o‘zbekcha “Madina/Sardor Online”, ruscha — deyarli hamma joyda).
+
+### Neyron ovoz paketini yaratish (Google Colab, T4 GPU, bir marta)
+```
+!wget -q -O colab_ovoz.py https://raw.githubusercontent.com/farayov-ship-it/matematika-3/main/tools/voice/colab_ovoz.py
+from colab_ovoz import *
+setup()            # ~10 daqiqa
+navoiy_run()       # o‘zbekcha (Navoiy TTS + CosyVoice2)
+cb_run()           # ruscha (Chatterbox)
+pack_all()         # ovozlar_matematika.zip yuklanadi
+```
+Arxivdagi `uz.json` va `ru.json` ni repozitoriyning `audio/` papkasiga yuklang — o‘yin ularni avtomatik ishlatadi. Matnlar ro‘yxati: `tools/voice/items.json` (o‘yin matni o‘zgarsa: `node tools/voice/build_items.js`).
+
 ## Ishga tushirish
 
 Hech narsa o‘rnatish shart emas — `index.html` ni brauzerda oching yoki istalgan statik hostingga (GitHub Pages) joylang. Planshetda brauzer menyusidan **“Bosh ekranga qo‘shish”** ni tanlasangiz, ilova kabi to‘liq ekranda va internetsiz ishlaydi.

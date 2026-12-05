@@ -66,7 +66,8 @@ const doneCount = p => Object.keys(p.lessons).filter(k => p.lessons[k].done && !
 function rankOf(xp) { let r = RANKS[0], i = 0; RANKS.forEach((x, k) => { if (xp >= x[0]) { r = x; i = k; } }); const next = RANKS[i + 1]; return { i, name: r[1], from: r[0], to: next ? next[0] : r[0] }; }
 function avatarHTML(p, big) {
   const a = AVATARS.find(x => x.id === p.avatar) || AVATARS[0]; const hat = HATS.find(x => x.id === p.hat);
-  return `<span class="ava${big ? ' big' : ''}">${a.e}${hat && hat.e ? `<span class="hat">${hat.e}</span>` : ''}</span>`;
+  const r = rankOf(p.xp); const pct = r.to > r.from ? Math.round(100 * (p.xp - r.from) / (r.to - r.from)) : 100;
+  return `<span class="ava${big ? ' big' : ''}" style="--xp:${pct}"><span class="em">${a.e}</span>${hat && hat.e ? `<span class="hat">${hat.e}</span>` : ''}</span>`;
 }
 
 /* ordered list of all levels for unlocking */
@@ -93,11 +94,28 @@ function chapterStars(p, c) { return c.lessons.reduce((s, l) => s + ((p.lessons[
 const app = () => $('#app');
 function screen(cls, ...kids) {
   Play.active = false;
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  Voice.stop();
   document.body.className = '';
+  if (!cls.startsWith('map3d') && window.World3D && World3D.ok) World3D.stop();
+  $$('.sheet, .sheetbg').forEach(x => x.remove());
   const s = h('div.screen.' + cls, ...kids);
   app().innerHTML = ''; app().append(s); app().scrollTop = 0; window.scrollTo(0, 0);
+  mountStage(s);
   return s;
+}
+function mountStage(root) {
+  const ms = $('.mstage', root); if (!ms) return;
+  let ok = false;
+  try { ok = window.THREE && Stage3D.mount(ms, ms.dataset.mode || 'solo', ms.dataset.monster); } catch (e) { console.warn(e); }
+  if (!ok) ms.append(h('div.fallback', '🐫'));
+}
+/* Bo‘tajon gapiradi: pufakcha + 3D harakat + ovoz */
+function speak(text, mood, opts = {}) {
+  $$('.mascot .bubble').forEach(b => { if (!b.closest('.sheet') || opts.sheet) b.textContent = text; });
+  $$('.mascot').forEach(m => { m.classList.remove('happy', 'sad'); if (mood) m.classList.add(mood); });
+  if (window.THREE) { Stage3D.setMood(mood || 'idle'); }
+  const dur = opts.silent ? 0 : Voice.say(opts.voice || text, opts.extra);
+  if (window.THREE && dur) Stage3D.talk(dur);
 }
 function modal(content, opts = {}) {
   const bg = h('div.modalbg', { onclick: e => { if (e.target === bg && !opts.sticky) close(); } });
@@ -114,7 +132,7 @@ function topbar(p, title, backFn) {
     title ? h('div.tb-title', title) : h('div.tb-title'),
     h('div.pill.coins', { title: T('coins') }, '🪙 ', h('b#coinCount', fmt(p.coins))),
     h('div.pill.stars', '⭐ ', h('b', String(Object.values(p.lessons).reduce((s, x) => s + (x.stars || 0), 0)))),
-    h('button.btn.round', { onclick: () => { Store.data.settings.sound = !Store.data.settings.sound; Snd.on = Store.data.settings.sound; save(); Screens.refresh(); } }, Store.data.settings.sound ? '🔊' : '🔇'),
+    h('button.btn.round', { onclick: () => { Snd.click(); Screens.settings(); }, title: T('settings') }, '⚙️'),
     h('button.btn.round.lang', { onclick: () => { setLang(I18N.lang === 'uz' ? 'ru' : 'uz'); Screens.refresh(); } }, I18N.lang === 'uz' ? 'RU' : 'UZ'),
   );
 }
@@ -124,7 +142,10 @@ function bottomNav(active) {
   const items = [['map', '🗺️', 'map', () => Screens.map()], ['games', '🎮', 'games', () => Screens.arcade()], ['shop', '🛍️', 'shop', () => Screens.shop()], ['album', '📒', 'album', () => Screens.album()], ['badges', '🏅', 'badges', () => Screens.badges()], ['parents', '👨‍👩‍👧', 'parents', () => Screens.parentsGate()]];
   return h('nav.bottomnav', items.map(([id, e, key, fn]) => h('button.nav' + (active === id ? '.on' : ''), { onclick: () => { Snd.click(); fn(); } }, h('span.ne', e), h('span.nt', T(key)))));
 }
-function mascot(text, mood = '') { return h('div.mascot' + (mood ? '.' + mood : ''), h('div.mface', '🐫'), h('div.bubble', text)); }
+function mascot(text, mood = '', opts = {}) {
+  if (opts.flat) return h('div.mascot' + (mood ? '.' + mood : ''), h('div.mface', '🐫'), h('div.bubble', text));
+  return h('div.mascot' + (mood ? '.' + mood : ''), h('div.mstage', { 'data-mode': opts.mode || 'solo', 'data-monster': opts.monster || '' }), h('div.bubble', text));
+}
 
 /* ================= screens ================= */
 const Screens = {
@@ -166,47 +187,48 @@ const Screens = {
       h('div.btnrow', h('button.btn', { onclick: () => { m.close(); Store.data.current = null; save(); this.profiles(); } }, '👥 ' + T('switchPlayer')), h('button.btn', { onclick: () => { m.close(); this.shop(); } }, '🛍️ ' + T('shop')))));
   },
 
-  /* ---- map ---- */
-  map(part) {
+  /* ---- map (3D) ---- */
+  map(part, openCh) {
     this.current = () => this.map(part);
     const p = P(); part = part || p.lastPart || 1; p.lastPart = part; save();
-    const theme = THEMES.find(t => t.id === p.theme) || THEMES[0];
-    const train = (TRAINS.find(t => t.id === p.train) || TRAINS[0]).e;
     const chs = CHAPTERS.filter(c => c.part === part);
-    /* current station = first not done unlocked */
-    let curIdx = chs.findIndex(c => !chapterDone(p, c)); if (curIdx < 0) curIdx = chs.length - 1;
-    const path = h('div.route');
-    chs.forEach((c, k) => {
-      const unlocked = isUnlocked(p, c.lessons[0]);
-      const done = c.lessons.filter(l => p.lessons[l.key] && p.lessons[l.key].done).length;
-      const total = c.lessons.length;
-      const node = h('div.station' + (k % 2 ? '.right' : '.left') + (unlocked ? '' : '.locked') + (chapterDone(p, c) ? '.complete' : ''),
-        h('button.sbtn', { style: { '--sc': c.color }, onclick: () => { Snd.click(); if (!unlocked) { toast('🔒 ' + T('lockedStation')); return; } this.station(c); } },
-          h('div.semoji', c.emoji), k === curIdx ? h('div.train', train) : null),
-        h('div.sinfo', h('div.scity', tr(c.city)), h('div.stopic', tr(c.title)),
-          h('div.sprog', h('div.bar', h('div', { style: { width: (100 * done / total) + '%', background: c.color } })), h('small', `${done}/${total}  ⭐${chapterStars(p, c)}/${total * 3}`))));
-      path.append(node);
-      if (k < chs.length - 1) path.append(h('div.rail' + (k % 2 ? '.rl' : '.lr')));
+    const prog = c => { const d = c.lessons.filter(l => p.lessons[l.key] && p.lessons[l.key].done).length; return { d, t: c.lessons.length, s: chapterStars(p, c) }; };
+    let cur = chs.find(c => isUnlocked(p, c.lessons[0]) && !chapterDone(p, c));
+    const finalOpen = part === 2 && isUnlocked(p, FINAL);
+    const curId = cur ? cur.id : (finalOpen ? 'final' : chs[chs.length - 1].id);
+    const states = {};
+    CHAPTERS.forEach(c => {
+      const pr = prog(c), un = isUnlocked(p, c.lessons[0]);
+      states[c.id] = c.part !== part ? { state: 'other', title: tr(c.city), sub: '' }
+        : { state: !un ? 'locked' : c.id === curId ? 'current' : chapterDone(p, c) ? 'done' : 'open', title: tr(c.city), sub: (un ? '' : '🔒 ') + `${pr.d}/${pr.t} · ★ ${pr.s}/${pr.t * 3}` };
     });
-    if (part === 2) {
-      const fu = isUnlocked(p, FINAL);
-      path.append(h('div.rail.lr'));
-      path.append(h('div.station.final' + (fu ? '' : '.locked'), h('button.sbtn', { style: { '--sc': '#b5179e' }, onclick: () => { if (!fu) { toast('🔒 ' + T('locked')); return; } this.finalIntro(); } }, h('div.semoji', '🏛️')),
-        h('div.sinfo', h('div.scity', L('Xiva — Ichan qal’a', 'Хива — Ичан-Кала')[I18N.lang]), h('div.stopic', T('finalTest')), h('small', T('finalTestSub')))));
+    states.final = part === 2 ? { state: finalOpen ? (curId === 'final' ? 'current' : 'open') : 'locked', title: tr(L('Al-Xorazmiy', 'Аль-Хорезми')), sub: (finalOpen ? '' : '🔒 ') + T('finalTest') } : { state: 'other', title: '', sub: '' };
+    const pickSt = id => { if (id === 'final') { if (!finalOpen) { toast('🔒 ' + T('locked')); return; } bossIntro(FINAL); return; } const c = CHAPTERS.find(x => x.id === id); if (!c) return; if (c.part !== part) { this.map(c.part, c); return; } this.station(c); };
+    const chips = h('div.stationlist', chs.map(c => { const pr = prog(c); const un = isUnlocked(p, c.lessons[0]); return h('button.schip' + (un ? '' : '.locked') + (c.id === curId ? '.cur' : '') + (chapterDone(p, c) ? '.done' : ''), { onclick: () => { Snd.click(); if (window.THREE) World3D.focus(c.id); pickSt(c.id); } }, h('span.se', un ? c.emoji : '🔒'), tr(c.city), h('small', ` ${pr.d}/${pr.t}`)); }),
+      part === 2 ? h('button.schip' + (finalOpen ? '' : '.locked'), { onclick: () => pickSt('final') }, h('span.se', '🎓'), tr(L('Al-Xorazmiy', 'Аль-Хорезми'))) : null);
+    const ww = h('div.worldwrap');
+    const phrase = pickPhraseMap(p);
+    screen('map3d', ww,
+      h('div.maphud', topbar(p, null), h('div.parttabs', [1, 2].map(n => h('button.ptab' + (n === part ? '.on' : ''), { onclick: () => { Snd.click(); this.map(n); } }, T('part' + n), h('small', n === 1 ? L('I chorak', 'I четверть')[I18N.lang] : L('II chorak', 'II четверть')[I18N.lang]))))),
+      h('div.mapside', h('button.btn', { title: '🎯', onclick: () => { Snd.click(); if (window.THREE) World3D.focus(curId); } }, '🎯'), h('button.btn', { onclick: () => { Snd.click(); Music.setOn(!Music.on); Store.data.settings.bgm = Music.on; save(); toast(Music.on ? '🎵' : '🔇'); } }, '🎵')),
+      h('div.mapmascot', mascot(phrase.text)), chips, bottomNav('map'));
+    if (window.THREE) {
+      try { World3D.mount(ww, { part, states, current: curId, trainColor: null, onPick: pickSt }); }
+      catch (e) { console.warn(e); ww.append(h('div.center', { style: { color: '#fff', paddingTop: '40vh', fontWeight: 900 } }, '3D')); }
     }
-    const s = screen('map ' + theme.cls, topbar(p, null),
-      h('div.parttabs', [1, 2].map(n => h('button.ptab' + (n === part ? '.on' : ''), { onclick: () => { Snd.click(); this.map(n); } }, T('part' + n), h('small', n === 1 ? L('I chorak', 'I четверть')[I18N.lang] : L('II chorak', 'II четверть')[I18N.lang])))),
-      mascot(pickPhraseMap(p)),
-      path, h('div.spacer'), bottomNav('map'));
-    document.body.className = 'mapbody ' + theme.cls;
-    setTimeout(() => { const t = $('.train'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 300);
-    dailyGift();
+    Music.play('map');
+    if (openCh) setTimeout(() => this.station(openCh), 350);
+    else { setTimeout(() => speak(phrase.text, 'happy', { voice: phrase.voice }), 700); dailyGift(); }
   },
 
-  /* ---- station ---- */
+  /* ---- station: xarita ustidagi panel ---- */
   station(c) {
+    if (!$('.screen.map3d') || (P().lastPart || 1) !== c.part) { this.map(c.part, c); return; }
     this.current = () => this.station(c);
     const p = P();
+    if (!isUnlocked(p, c.lessons[0])) { toast('🔒 ' + T('lockedStation')); speak(T('lockedStation'), 'sad', { silent: true }); return; }
+    $$('.sheet, .sheetbg').forEach(x => x.remove());
+    if (window.THREE) World3D.focus(c.id);
     const grid = h('div.lgrid');
     c.lessons.forEach(l => {
       const st = p.lessons[l.key] || {}; const un = isUnlocked(p, l);
@@ -226,14 +248,18 @@ const Screens = {
     const chest = h('button.chest' + (complete ? (p.postcards[c.id] ? '.opened' : '.ready') : '.closed'), {
       onclick: () => {
         if (!complete) { toast(T('chapterDone') + ' → 🎁'); return; }
-        if (!p.postcards[c.id]) { p.postcards[c.id] = Date.now(); addCoins(150); save(); Snd.win(); FX.confetti(); showPostcard(c, true); this.station(c); }
+        if (!p.postcards[c.id]) { p.postcards[c.id] = Date.now(); addCoins(150); save(); Snd.win(); Music.jingle('win'); FX.confetti(); showPostcard(c, true); this.station(c); }
         else showPostcard(c);
       }
     }, complete ? (p.postcards[c.id] ? '📬' : '🎁') : '🔒🎁');
-    screen('stationS', topbar(p, tr(c.city), () => this.map(c.part)),
-      h('div.sthead', { style: { '--sc': c.color } }, h('div.sthemoji', c.emoji), h('div', h('h2', tr(c.city)), h('p', tr(c.title)), h('small', tr(c.range)))),
-      mascot(tr(c.intro)), h('h3.lhead', T('chooseLesson')), grid, h('div.chestrow', chest, h('div', tr(L('Bekatni to‘liq tugating va otkritka oling!', 'Пройди всю станцию и получи открытку!'))))
-      , bottomNav('map'));
+    const close = () => { sh.remove(); bg.remove(); this.current = () => this.map(c.part); };
+    const bg = h('div.sheetbg', { onclick: close });
+    const sh = h('div.sheet', h('div.grip'),
+      h('div.sthead', { style: { '--sc': c.color } }, h('div.sthemoji', c.emoji), h('div', h('h2', tr(c.city)), h('p', tr(c.title)), h('small', tr(c.range))), h('button.btn.round.xbtn', { onclick: () => { Snd.click(); close(); } }, '✖')),
+      mascot(tr(c.intro), 'happy', { flat: true }), h('h3.lhead', T('chooseLesson')), grid,
+      h('div.chestrow', chest, h('div', tr(L('Bekatni to‘liq tugating va otkritka oling!', 'Пройди всю станцию и получи открытку!')))));
+    document.body.append(bg, sh);
+    speak(tr(c.intro), 'happy', { sheet: true });
   },
 
   finalIntro() { bossIntro(FINAL); },
@@ -245,7 +271,7 @@ const Screens = {
       h('div.resbox',
         h('h1', r.boss ? (r.win ? T('bossWin') : T('gameOver')) : T('levelDone')),
         r.boss ? h('div.bigemoji', r.win ? '🏆' : r.lvl.monster || '👹') : h('div.bigstars', [1, 2, 3].map(i => h('span.bs' + (r.stars >= i ? '.on' : ''), { style: { animationDelay: (i * .25) + 's' } }, '★'))),
-        mascot(r.boss ? (r.win ? tr(pick(PHRASES.ok)) : T('bossLose')) : r.stars === 3 ? T('greatJob') + ' ' + tr(pick(PHRASES.ok)) : tr(pick(PHRASES.ok)), r.win === false ? 'sad' : 'happy'),
+        mascot(r.boss ? (r.win ? T('bossWin') : T('bossLose')) : r.stars === 3 ? T('greatJob') : T('levelDone'), r.win === false ? 'sad' : 'happy'),
         h('div.resstats',
           h('div', h('b', '+' + r.coins), h('small', '🪙 ' + T('coins'))),
           h('div', h('b', r.correct + '/' + r.total), h('small', '✅')),
@@ -256,7 +282,9 @@ const Screens = {
           h('button.btn.big', { onclick: () => { Snd.click(); r.again(); } }, '🔄 ' + T('again')),
           r.next ? h('button.btn.big.go', { onclick: () => { Snd.click(); r.next(); } }, T('next') + ' ➡') : null,
           h('button.btn.big', { onclick: () => { Snd.click(); r.back(); } }, '🗺️ ' + T('toMap')))));
-    if (r.win !== false && (r.stars >= 2 || r.win)) { Snd.win(); FX.confetti(r.stars === 3 || r.win ? 180 : 90); }
+    Music.stop();
+    if (r.win !== false && (r.stars >= 2 || r.win)) { Music.jingle('win'); FX.confetti(r.stars === 3 || r.win ? 180 : 90); } else if (r.win === false) Music.jingle('lose'); else Music.jingle('win');
+    const msg = $('.resbox .bubble'); if (msg) setTimeout(() => speak(msg.textContent, r.win === false ? 'sad' : 'happy'), 600);
   },
 
   /* ---- shop ---- */
@@ -348,19 +376,25 @@ const Screens = {
       h('div.spacer'), bottomNav('parents'));
   },
 
-  arcade() { this.current = this.arcade; Arcade.menu(); },
+  arcade() { this.current = this.arcade; Arcade.menu(); Music.play('play'); },
+  settings() {
+    const st = Store.data.settings;
+    const row = (label, val, fn) => { const sw = h('button.switch' + (val ? '.on' : '')); sw.onclick = () => { const v = !sw.classList.contains('on'); sw.classList.toggle('on', v); fn(v); save(); Snd.click(); }; return h('div.setrow', h('span', label), sw); };
+    const voiceOk = Voice.can();
+    modal(h('div', h('h2', '⚙️ ' + T('settings')),
+      row('🔊 ' + T('sound'), st.sound !== false, v => { st.sound = v; Snd.on = v; }),
+      row('🎵 ' + tr(L('Musiqa', 'Музыка')), st.bgm !== false, v => { st.bgm = v; Music.setOn(v); }),
+      row('🗣️ ' + tr(L('Ovozli o‘qib berish', 'Озвучка заданий')), st.voice !== false, v => { st.voice = v; Voice.on = v; if (v) speak(tr(pick(PHRASES.start)), 'happy'); }),
+      h('div.setrow', h('span', '🌐 ' + T('language')), h('div', ['uz', 'ru'].map(l => h('button.btn.sm' + (I18N.lang === l ? '.on' : ''), { onclick: e => { setLang(l); Voice.loadPack(l); e.target.closest('.modalbg').remove(); Screens.refresh(); } }, l === 'uz' ? 'O‘zbekcha' : 'Русский')))),
+      h('div.voicehint', voiceOk ? '✅ ' + tr(L('Ovoz ishlayapti.', 'Озвучка работает.')) : '💡 ' + tr(L('Bu brauzerda o‘zbekcha ovoz topilmadi. Microsoft Edge brauzerida tabiiy o‘zbekcha ovoz (Madina, Sardor) bor. Ruscha ovoz deyarli hamma qurilmada ishlaydi.', 'В этом браузере нет узбекского голоса. В Microsoft Edge есть естественные узбекские голоса (Мадина, Сардор). Русский голос работает почти везде.')))));
+  },
 };
 
 function pickPhraseMap(p) {
-  const total = LEVELS.length, done = Object.keys(p.lessons).filter(k => p.lessons[k].done).length;
-  if (done === 0) return T('welcome', p.name);
-  return tr(pick([
-    L(`${p.name}, bugun yana bir bekatga yetib boramizmi?`, `${p.name}, доедем сегодня до новой станции?`),
-    L('Har bir dars — yangi yulduzlar va tangalar!', 'Каждый урок — новые звёзды и монеты!'),
-    L('Sirli so‘zlarni topib, albomni to‘ldir!', 'Разгадывай тайные слова и собирай альбом!'),
-    L(`Sen allaqachon ${done} ta bosqichni o‘tding. Zo‘r!`, `Ты уже прошёл ${done} этапов. Здорово!`),
-    L('Do‘konda yangi qahramonlar seni kutmoqda!', 'В магазине тебя ждут новые герои!'),
-  ]));
+  const done = Object.keys(p.lessons).filter(k => p.lessons[k].done).length;
+  if (done === 0) return { text: T('welcome', p.name), voice: tr(VOICE_WELCOME) };
+  const ph = pick(VOICE_MISC.slice(5, 10));
+  return { text: tr(ph), voice: tr(ph) };
 }
 
 /* ================= rewards ================= */
@@ -370,7 +404,7 @@ function addCoins(n) {
 }
 function addXP(n) {
   const p = P(); const before = rankOf(p.xp).i; p.xp += n; const after = rankOf(p.xp);
-  if (after.i > before) setTimeout(() => { Snd.win(); FX.confetti(150); modal(h('div.center', h('div.bigemoji', '🎖️'), h('h2', T('rank') + ': ' + tr(after.name)), mascot(tr(L('Yangi daraja! Sen tobora kuchliroq matematik bo‘lyapsan!', 'Новый уровень! Ты становишься всё сильнее!'))))); }, 900);
+  if (after.i > before) setTimeout(() => { Snd.win(); FX.confetti(150); modal(h('div.center', h('div.bigemoji', '🎖️'), h('h2', T('rank') + ': ' + tr(after.name)), mascot(tr(VOICE_MISC[1]), 'happy', { flat: true }))); Voice.say(tr(VOICE_MISC[1])); }, 900);
 }
 function checkBadges(silent) {
   const p = P(); const got = [];
@@ -395,13 +429,16 @@ function dailyGift() {
   }, '🎁');
   const info = h('div.giftinfo', T('openChest'));
   const m = modal(h('div.center', h('h2', T('dailyGift')), h('div.streak', '🔥 ' + T('dailyStreak', p.streak)), chest, info), { cls: 'gift' });
+  setTimeout(() => Voice.say(tr(VOICE_MISC[4])), 900);
 }
 function showPostcard(c, isNew) {
-  modal(h('div.postcard', { style: { '--sc': c.color } }, isNew ? h('div.newtag', T('newCard')) : null, h('div.pcemoji', c.emoji), h('h2', tr(c.city)), h('p', tr(c.post)), isNew ? h('div.reward', '+150 🪙') : null));
+  modal(h('div.postcard', { style: { '--sc': c.color } }, isNew ? h('div.newtag', T('newCard')) : null, h('div.pcemoji', c.emoji), h('h2', tr(c.city)), h('p', tr(c.post)), isNew ? h('div.reward', '+150 🪙') : null), { onClose: () => Voice.stop() });
+  Voice.say(tr(c.post));
 }
 function showFact(l) {
   const ci = l.cipher;
-  modal(h('div.factcard', h('div.fword', ci.letters.map(x => h('span', x))), h('p', tr(ci.info)), h('small', `${tr(l.chapter.city)} · ${T('lesson', l.n)}`)));
+  modal(h('div.factcard', h('div.fword', ci.letters.map(x => h('span', x))), h('p', tr(ci.info)), h('small', `${tr(l.chapter.city)} · ${T('lesson', l.n)}`)), { onClose: () => Voice.stop() });
+  Voice.say(tr(ci.info));
 }
 
 /* ================= start levels ================= */
@@ -430,7 +467,8 @@ function startLesson(l) {
 function bossIntro(b) {
   const tasks = b.isFinal ? FINAL.make() : bossTasks(b);
   const m = modal(h('div.bossintro', h('div.monster', b.monster), h('h2', tr(b.title)), h('h3', tr(b.name)), h('p', T('bossIntro', tr(b.name))),
-    h('div.hearts', '❤️'.repeat(b.hearts || 5)), h('button.btn.big.go', { onclick: () => { m.close(); Snd.boss(); Play.start({ lvl: b, tasks, mode: 'boss', title: tr(b.title), sub: tr(b.name), hearts: b.hearts || 5 }); } }, '⚔️ ' + T('play'))));
+    h('div.hearts', '❤️'.repeat(b.hearts || 5)), h('button.btn.big.go', { onclick: () => { m.close(); Snd.boss(); Play.start({ lvl: b, tasks, mode: 'boss', title: tr(b.title), sub: tr(b.name), hearts: b.hearts || 5 }); } }, '⚔️ ' + T('play'))), { onClose: () => Voice.stop() });
+  Music.play('boss'); Voice.say(T('bossIntro', tr(b.name)));
 }
 function bossTasks(b) {
   const c = b.chapter; const out = [];
@@ -450,35 +488,51 @@ function startMistakes() {
 const Play = {
   active: false,
   start(cfg) {
-    Object.assign(this, { cfg, idx: 0, mistakes: 0, correct: 0, combo: 0, coins: 0, xp: 0, attempts: 0, stepMist: 0, t0: Date.now(), hearts: cfg.hearts || 0, bossHP: cfg.tasks.length, rewards: [], fixedIdx: [] });
+    Object.assign(this, { res: [], cfg, idx: 0, mistakes: 0, correct: 0, combo: 0, coins: 0, xp: 0, attempts: 0, stepMist: 0, t0: Date.now(), hearts: cfg.hearts || 0, bossHP: cfg.tasks.length, rewards: [], fixedIdx: [] });
     this.render();
   },
   get task() { return this.cfg.tasks[this.idx]; },
   render() {
     const p = P(); const cfg = this.cfg; const t = this.task;
     Fields.reset(); this.attempts = 0; this.stepMist = 0; this.locked = false;
-    const dots = h('div.dots', cfg.tasks.map((x, k) => h('span' + (k < this.idx ? '.done' : k === this.idx ? '.cur' : ''))));
+    const n = cfg.tasks.length, pct = k => (n > 1 ? 100 * k / (n - 1) : 0);
+    const trainE = (TRAINS.find(x => x.id === p.train) || TRAINS[0]).e;
+    this.res = this.res || [];
+    const dots = h('div.ptrack', h('div.rail'), h('div.fill', { style: { width: pct(this.idx) + '%' } }), cfg.tasks.map((x, k) => h('div.stop' + (k < this.idx ? (this.res[k] === false ? '.bad' : '.done') : ''), { style: { left: pct(k) + '%' } })), h('div.tr', { style: { left: pct(this.idx) + '%' } }, trainE));
     const card = h('div.card' + (t.src === 'gen' ? '.gen' : ''));
     const tag = h('div.ttag' + (t.src === 'gen' ? '.g' : ''), t.src === 'gen' ? '🧩 ' + T('extraTask') : '📖 ' + T('textbookTask') + (t.ex ? ' · ' + tr(t.ex) : ''));
     card.append(tag);
     const body = h('div.tbody'); card.append(body);
     let wfn = W[t.type] || W.num;
     this.widget = wfn(t, body);
-    const bossBar = cfg.mode === 'boss' ? h('div.bossbar', h('div.monster.sm#monster', cfg.lvl.monster), h('div.hpbar', h('div#hp', { style: { width: (100 * this.bossHP / cfg.tasks.length) + '%' } })), h('div.hearts#hearts', '❤️'.repeat(Math.max(0, this.hearts)))) : null;
+    const bossBar = cfg.mode === 'boss' ? h('div.bossarena', h('div.mstage', { 'data-mode': 'duel', 'data-monster': cfg.lvl.monster }), h('div.hud', h('div.hearts#hearts', '❤️'.repeat(Math.max(0, this.hearts)) + '🖤'.repeat(Math.max(0, cfg.hearts - this.hearts))), h('div.hpbar', h('div#hp', { style: { width: (100 * this.bossHP / cfg.tasks.length) + '%' } })), h('div.bossname', cfg.lvl.monster + ' ' + tr(cfg.lvl.name)))) : null;
     const tools = h('div.tools',
       h('button.btn.tool', { onclick: () => this.showHint() }, '💡 ' + T('hint')),
       h('button.btn.tool', { onclick: () => this.listen() }, '🔊 ' + T('listen')),
       h('div.combo#combo', this.combo >= 2 ? `🔥 ${this.combo} ${T('combo')}` : ''));
-    this.mascotEl = mascot(tr(pick(PHRASES.start)));
+    this.mascotEl = cfg.mode === 'boss' ? mascot(tr(pick(PHRASES.start)), '', { flat: true }) : mascot(tr(pick(PHRASES.start)));
     screen('play' + (cfg.mode === 'boss' ? ' bossmode' : ''),
       h('div.playtop', h('button.btn.round', { onclick: () => this.quit() }, '✖'), h('div.ptitle', h('b', cfg.title), h('small', cfg.sub)), h('div.pill.coins', '🪙 ', h('b#coinCount', fmt(p.coins)))),
       dots, bossBar,
       h('div.playmain', card, h('div.side', this.mascotEl, tools)),
       this.widget.keypad ? Keypad(() => this.okPressed()) : null);
     this.active = true;
-    if (t.type === 'cipher') this.say(tr(L('Sirli so‘zni topamiz! Har bir misol bitta harfni ochadi.', 'Найдём тайное слово! Каждый пример открывает одну букву.')));
+    Music.play(cfg.mode === 'boss' ? 'boss' : 'play');
+    if (t.type === 'cipher') { this.say(tr(VOICE_MISC[0]), 'happy', true); setTimeout(() => this.readTask(), 50); }
+    else setTimeout(() => this.readTask(), 350);
   },
-  say(text, mood) { if (!this.mascotEl) return; $('.bubble', this.mascotEl).textContent = text; this.mascotEl.className = 'mascot' + (mood ? ' ' + mood : ''); FX.pop(this.mascotEl); },
+  promptOf(t) {
+    const key = { num: t.expr ? 'compute' : null, eq: 'solveEq', cmp: 'compare', col: 'colCalc', ldiv: 'longDiv', qr: t.expr ? 'remDiv' : null, clockread: 'whatTime', order: t.dir === 'desc' ? 'tapOrderDesc' : 'tapOrderAsc' }[t.type];
+    const main = t.q ? tr(t.q) : key ? T(key) : T('compute');
+    let extra = '';
+    if (t.expr && !t.q) extra = prettyExpr(t.expr);
+    else if (t.type === 'cmp') extra = (/[+−·:]/.test(t.l) ? prettyExpr(t.l) : t.l) + ' ... ' + (/[+−·:]/.test(t.r) ? prettyExpr(t.r) : t.r);
+    else if (t.type === 'col') extra = `${t.x} ${t.op === '·' ? '·' : t.op} ${t.y}`;
+    else if (t.type === 'ldiv') extra = `${t.x} : ${t.y}`;
+    return { main, extra };
+  },
+  readTask() { if (!this.active) return; const { main, extra } = this.promptOf(this.task); const d = Voice.say(main, extra); if (d && window.THREE) Stage3D.talk(d); },
+  say(text, mood, silent) { if (!this.mascotEl) return; $('.bubble', this.mascotEl).textContent = text; this.mascotEl.className = 'mascot' + (mood ? ' ' + mood : ''); if (window.THREE) Stage3D.setMood(mood || 'idle'); if (!silent) { const d = Voice.say(text.replace(/^💡 /, '')); if (d && window.THREE) Stage3D.talk(d); } },
   okPressed() {
     if (this.locked || !this.widget || !this.widget.check) return;
     const r = this.widget.check();
@@ -504,6 +558,7 @@ const Play = {
       this.coins += gain; this.xp += first ? 10 : 4; addCoins(gain);
       this.recordSkill(true);
       Snd.ok(); if (el) { FX.stars(el); FX.floatText(el, '+' + gain + ' 🪙'); }
+      this.res[this.idx] = first; const bc = h('div.bigcheck', first ? (this.combo >= 5 ? '🔥' : '✅') : '👍'); document.body.append(bc); setTimeout(() => bc.remove(), 950);
       this.say(tr(pick(PHRASES.ok)), 'happy'); this.updCombo();
       if (this.cfg.mode === 'boss') this.bossDamage();
       if (this.cfg.mode === 'mistakes') this.fixedIdx.push(this.idx);
@@ -511,12 +566,13 @@ const Play = {
       if (t.type === 'cipher' && this.cfg.lvl.key && !this.cfg.lvl.isBoss) {
         const isNew = !p.cards[this.cfg.lvl.key]; p.cards[this.cfg.lvl.key] = Date.now();
         save();
-        setTimeout(() => { Snd.win(); FX.confetti(140); const m = modal(h('div.factcard', isNew ? h('div.newtag', T('newCard')) : null, h('div.fword', t.letters.map(x => h('span', x))), h('p', tr(t.info))), { onClose: () => this.next() }); }, 700);
+        setTimeout(() => { Music.jingle('win'); FX.confetti(140); const m = modal(h('div.factcard', isNew ? h('div.newtag', T('newCard')) : null, h('div.fword', t.letters.map(x => h('span', x))), h('p', tr(t.info))), { onClose: () => { Voice.stop(); this.next(); } }); Voice.say(tr(t.info)); }, 700);
         return;
       }
       setTimeout(() => this.next(), t.type === 'ldiv' || t.type === 'col' ? 1300 : 900);
     } else {
       this.attempts++; this.mistakes++; this.combo = 0; Snd.bad(); if (el) FX.shake(el);
+      this.res[this.idx] = false;
       this.recordSkill(false); this.recordMistake(); this.updCombo();
       if (this.cfg.mode === 'boss') { this.bossHit(); if (this.locked) return; }
       if (this.attempts >= 2) {
@@ -546,10 +602,10 @@ const Play = {
     p.mistakes.push({ task: copy, at: Date.now() }); if (p.mistakes.length > 60) p.mistakes.shift();
   },
   updCombo() { const c = $('#combo'); if (c) { c.textContent = this.combo >= 2 ? `🔥 ${this.combo} ${T('combo')}` : ''; if (this.combo >= 2) FX.pop(c); } },
-  bossDamage() { this.bossHP--; const hp = $('#hp'); if (hp) hp.style.width = (100 * Math.max(0, this.bossHP) / this.cfg.tasks.length) + '%'; const m = $('#monster'); if (m) { m.classList.add('hurt'); setTimeout(() => m.classList.remove('hurt'), 500); } Snd.hit(); },
+  bossDamage() { this.bossHP--; const upd = () => { const hp = $('#hp'); if (hp) hp.style.width = (100 * Math.max(0, this.bossHP) / this.cfg.tasks.length) + '%'; Snd.hit(); }; if (window.THREE) Stage3D.shoot(upd); else upd(); if (this.bossHP <= 0 && window.THREE) setTimeout(() => Stage3D.monsterDie(), 600); },
   bossHit() {
     this.hearts--; const hs = $('#hearts'); if (hs) { hs.textContent = '❤️'.repeat(Math.max(0, this.hearts)) + '🖤'.repeat(Math.max(0, (this.cfg.hearts) - Math.max(0, this.hearts))); FX.shake(hs); }
-    const m = $('#monster'); if (m) { m.classList.add('attack'); setTimeout(() => m.classList.remove('attack'), 500); }
+    if (window.THREE) Stage3D.monsterAttack(() => Snd.hit());
     if (this.hearts <= 0) { this.locked = true; setTimeout(() => this.finish(false), 900); }
   },
   next() {
@@ -563,12 +619,11 @@ const Play = {
     this.say('💡 ' + tr(hint));
   },
   listen() {
-    const t = this.task; let txt = t.q ? tr(t.q) : '';
-    if (t.expr) txt += ' ' + prettyExpr(t.expr.replace(/□/g, ' ? '));
-    if (t.type === 'cmp') txt = T('compare') + ': ' + t.l + ' ... ' + t.r;
-    if (!Voice.say(txt || T('compute'))) toast('🔇 ' + T('noVoice'));
+    const { main, extra } = this.promptOf(this.task);
+    const d = Voice.say(main, extra, { force: true });
+    if (!d) { toast('🔇 ' + T('noVoice')); Screens.settings(); } else if (window.THREE) Stage3D.talk(d);
   },
-  quit() { this.active = false; const l = this.cfg.lvl; if (l.chapter && !l.isFinal) Screens.station(l.chapter); else Screens.map(); },
+  quit() { this.active = false; Voice.stop(); const l = this.cfg.lvl; if (l.chapter && !l.isFinal) Screens.station(l.chapter); else Screens.map(); },
   finish(completed) {
     this.active = false;
     const p = P(); const cfg = this.cfg; const l = cfg.lvl; const key = l.key;
@@ -612,12 +667,13 @@ function onLogin(isNew) {
   const fix = (arr, field) => { if (!arr.find(x => x.id === p[field])) p[field] = arr[0].id; };
   fix(AVATARS, 'avatar'); fix(HATS, 'hat'); fix(TRAINS, 'train'); fix(THEMES, 'theme');
   Screens.map(p.lastPart || 1);
-  if (isNew) setTimeout(() => modal(h('div.center', h('div.bigemoji', '🐫'), h('h2', T('mascotName')), h('p', T('welcome', p.name)), h('div.pics', h('span', '🗺️'), h('span', '🔐'), h('span', '⚔️'), h('span', '🏆')))), 400);
+
 }
 window.addEventListener('DOMContentLoaded', () => {
   Store.load(); I18N.lang = Store.data.settings.lang || 'uz'; document.documentElement.lang = I18N.lang;
-  Snd.on = Store.data.settings.sound !== false; Voice.init(); buildLevels();
-  document.addEventListener('pointerdown', () => Snd.init(), { once: true });
+  Snd.on = Store.data.settings.sound !== false; Voice.on = Store.data.settings.voice !== false; Music.setOn(Store.data.settings.bgm !== false); Music.stop(true);
+  Voice.init(); buildLevels();
+  document.addEventListener('pointerdown', () => { Snd.init(); if (Music.on && !Music._started) { Music._started = true; const c = Screens.current; Music.play(Play.active ? (Play.cfg.mode === 'boss' ? 'boss' : 'play') : 'map'); } }, { once: true });
   if (Store.data.current && P()) onLogin(); else Screens.profiles();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
 });

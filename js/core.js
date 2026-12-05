@@ -109,7 +109,7 @@ const Store = {
   data: null,
   load() {
     try { this.data = JSON.parse(localStorage.getItem(STORE_KEY)) || null; } catch (e) { this.data = null; }
-    if (!this.data) this.data = { profiles: [], current: null, settings: { sound: true, music: false, lang: 'uz' } };
+    if (!this.data) this.data = { profiles: [], current: null, settings: { sound: true, bgm: true, voice: true, lang: 'uz' } };
     return this.data;
   },
   save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); } catch (e) { } },
@@ -137,22 +137,6 @@ const Snd = {
   boss() { this.tone(110, 0.3, 'sawtooth', 0.08, 0, 1.5); this.tone(90, 0.4, 'square', 0.05, 0.2, 0.6); },
   hit() { this.tone(300, 0.08, 'square', 0.1, 0, 0.5); this.tone(150, 0.15, 'noise' === 'x' ? 'sine' : 'triangle', 0.1, 0.05); },
   letter() { this.tone(1200, 0.06, 'sine', 0.1); this.tone(1600, 0.09, 'sine', 0.08, 0.05); },
-};
-
-/* ---------- speech (read task aloud) ---------- */
-const Voice = {
-  voices: [],
-  init() { if (!('speechSynthesis' in window)) return; const load = () => { this.voices = speechSynthesis.getVoices(); }; load(); speechSynthesis.onvoiceschanged = load; },
-  find(lang) { return this.voices.find(v => v.lang && v.lang.toLowerCase().startsWith(lang)); },
-  can() { return 'speechSynthesis' in window && !!this.find(I18N.lang === 'ru' ? 'ru' : 'uz'); },
-  say(text) {
-    if (!('speechSynthesis' in window)) return false;
-    const v = this.find(I18N.lang === 'ru' ? 'ru' : 'uz');
-    if (!v) return false;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/·/g, I18N.lang === 'ru' ? ' умножить на ' : ' karra ').replace(/ : /g, I18N.lang === 'ru' ? ' разделить на ' : ' bo‘lingan ').replace(/□/g, I18N.lang === 'ru' ? ' окошко ' : ' katakcha '));
-    u.voice = v; u.lang = v.lang; u.rate = 0.92; speechSynthesis.speak(u); return true;
-  }
 };
 
 /* ---------- confetti / effects ---------- */

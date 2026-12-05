@@ -1,0 +1,342 @@
+/* Task widgets: answer fields + on-screen keypad + every task type */
+
+/* ---------- answer fields (tablet friendly, no native keyboard) ---------- */
+const Fields = {
+  list: [], active: null, onOk: null,
+  reset() { this.list = []; this.active = null; },
+  make(opts = {}) {
+    const f = h('div.field' + (opts.small ? '.small' : '') + (opts.cls ? '.' + opts.cls : ''), { tabindex: -1 });
+    f.value = ''; f.max = opts.max || 7;
+    f.addEventListener('pointerdown', e => { e.preventDefault(); this.focus(f); });
+    f.render = () => { f.textContent = f.value === '' ? (opts.ph ?? '') : (opts.raw ? f.value : fmt(+f.value)); f.classList.toggle('empty', f.value === ''); };
+    f.render();
+    this.list.push(f);
+    if (!this.active || opts.focus) this.focus(f);
+    return f;
+  },
+  focus(f) { if (!f || f.disabled) return; this.list.forEach(x => x.classList.remove('active')); this.active = f; f.classList.add('active'); },
+  key(k) {
+    const f = this.active; if (!f || f.disabled) return;
+    if (k === 'back') f.value = f.value.slice(0, -1);
+    else if (/^\d$/.test(k)) { if (f.max === 1) f.value = k; else { if (f.value.length >= f.max) return; f.value = (f.value === '0' ? '' : f.value) + k; } }
+    f.classList.remove('bad', 'good'); f.render(); Snd.key();
+    if (f.onInput) f.onInput(f);
+  },
+  nextEmpty() { const i = this.list.indexOf(this.active); for (let k = 1; k <= this.list.length; k++) { const f = this.list[(i + k) % this.list.length]; if (!f.disabled && f.value === '') { this.focus(f); return true; } } return false; },
+};
+
+function Keypad(onOk) {
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'ok'];
+  const pad = h('div.keypad', keys.map(k => h('button.key' + (k === 'ok' ? '.okk' : k === 'back' ? '.bk' : ''), {
+    onpointerdown: e => { e.preventDefault(); if (k === 'ok') onOk(); else Fields.key(k); FX.pop(e.currentTarget); }
+  }, k === 'back' ? '⌫' : k === 'ok' ? '✔' : k)));
+  return pad;
+}
+document.addEventListener('keydown', e => {
+  if (!Play.active) return;
+  if (/^\d$/.test(e.key)) Fields.key(e.key);
+  else if (e.key === 'Backspace') Fields.key('back');
+  else if (e.key === 'Enter') Play.okPressed();
+  else if (e.key === 'Tab') { e.preventDefault(); const i = Fields.list.indexOf(Fields.active); Fields.focus(Fields.list[(i + 1) % Fields.list.length]); }
+});
+
+/* render prompt text with inline expression highlighting */
+function promptBox(task, defKey) {
+  const box = h('div.prompt');
+  const q = task.q ? tr(task.q) : (defKey ? T(defKey) : '');
+  if (q) box.append(h('div.qtext', q));
+  return box;
+}
+function exprBig(expr) { return h('div.expr', prettyExpr(expr)); }
+
+/* ---------- widgets ---------- */
+const W = {};
+
+/* numeric answer */
+W.num = (task, root) => {
+  root.append(promptBox(task, task.expr ? 'compute' : null));
+  const vis = makeVis(task.vis); if (vis) root.append(vis);
+  const row = h('div.ansrow');
+  if (task.expr) row.append(h('span.expr.inl', prettyExpr(task.expr)), h('span.eqs', '='));
+  else row.append(h('span.anslbl', T('answer') + ':'));
+  const f = Fields.make({ max: 9 });
+  row.append(f);
+  if (task.unit) row.append(h('span.unit', tr(task.unit)));
+  root.append(row);
+  return {
+    keypad: true,
+    check() { if (f.value === '') return null; const ok = +f.value === task.a; f.classList.add(ok ? 'good' : 'bad'); return ok; },
+    reveal() { f.value = String(task.a); f.render(); f.classList.add('shown'); },
+    answerText: () => fmt(task.a) + (task.unit ? ' ' + tr(task.unit) : ''),
+  };
+};
+
+/* equation with □ */
+W.eq = (task, root) => {
+  root.append(promptBox(task, 'solveEq'));
+  const vis = makeVis(task.vis); if (vis) root.append(vis);
+  const row = h('div.ansrow.eqrow');
+  let f;
+  const parts = prettyExpr(task.expr).split('□');
+  parts.forEach((p, k) => {
+    if (p.trim()) row.append(h('span.expr.inl', p.trim()));
+    if (k < parts.length - 1) { f = Fields.make({ max: 9, cls: 'box' }); row.append(f); }
+  });
+  root.append(row);
+  return {
+    keypad: true,
+    check() { if (f.value === '') return null; const ok = +f.value === task.a; f.classList.add(ok ? 'good' : 'bad'); return ok; },
+    reveal() { f.value = String(task.a); f.render(); f.classList.add('shown'); },
+    answerText: () => fmt(task.a),
+  };
+};
+function prettyExprKeepEq(s) { return prettyExpr(s); }
+
+/* compare  < = > */
+W.cmp = (task, root) => {
+  root.append(promptBox(task, 'compare'));
+  const slot = h('div.cmpslot', '?');
+  const side = s => task.raw ? s : (/[+−\-·:()]/.test(String(s)) ? prettyExpr(s) : s);
+  root.append(h('div.cmprow', h('div.cmpside', side(task.l)), slot, h('div.cmpside', side(task.r))));
+  const btns = h('div.cmpbtns', ['<', '=', '>'].map(s => h('button.cmpbtn', { onclick: () => { slot.textContent = s; Play.submit(s === task.a, slot); } }, s)));
+  root.append(btns);
+  return { keypad: false, reveal() { slot.textContent = task.a; slot.classList.add('shown'); }, answerText: () => task.a };
+};
+
+/* multiple choice */
+W.choice = (task, root) => {
+  root.append(promptBox(task));
+  const vis = makeVis(task.vis); if (vis) root.append(vis);
+  const opts = task.opts.map(tr);
+  const box = h('div.choices');
+  opts.forEach((o, k) => box.append(h('button.choice', {
+    onclick: e => { const ok = task.a === -1 ? task.check(o) : k === task.a; e.currentTarget.classList.add(ok ? 'good' : 'bad'); Play.submit(ok, e.currentTarget); }
+  }, o)));
+  root.append(box);
+  return {
+    keypad: false,
+    reveal() { [...box.children].forEach((b, k) => { if (task.a === -1 ? task.check(opts[k]) : k === task.a) b.classList.add('shown'); }); },
+    answerText: () => task.a === -1 ? opts.filter(task.check).join(', ') : opts[task.a],
+  };
+};
+
+/* tap numbers in order */
+W.order = (task, root) => {
+  root.append(promptBox(task, task.dir === 'desc' ? 'tapOrderDesc' : 'tapOrderAsc'));
+  const sorted = task.items.slice().sort((a, b) => task.dir === 'desc' ? b - a : a - b);
+  const line = h('div.orderline');
+  const box = h('div.ordertiles');
+  let step = 0;
+  shuffle(task.items).forEach(n => box.append(h('button.tile', {
+    onclick: e => {
+      const b = e.currentTarget;
+      if (n === sorted[step]) {
+        Snd.letter(); b.classList.add('used');
+        const lt = task.lw ? (task.lw.find(x => x[1] === n) || [])[0] : null;
+        line.append(lt ? h('span.otile.let', lt, h('small', fmt(n))) : h('span.otile', fmt(n))); step++;
+        if (step === sorted.length) { if (task.info) setTimeout(() => Play.say('💡 ' + tr(task.info), 'happy'), 950); Play.submit(true, line); }
+      }
+      else { Play.stepWrong(b); }
+    }
+  }, fmt(n))));
+  root.append(line, box);
+  return { keypad: false, multi: true, reveal() { line.innerHTML = ''; sorted.forEach(n => { const lt = task.lw ? (task.lw.find(x => x[1] === n) || [])[0] : null; line.append(lt ? h('span.otile.let', lt, h('small', fmt(n))) : h('span.otile', fmt(n))); }); }, answerText: () => sorted.map(fmt).join(', ') };
+};
+
+/* division with remainder */
+W.qr = (task, root) => {
+  root.append(promptBox(task, task.expr ? 'remDiv' : null));
+  const vis = makeVis(task.vis); if (vis) root.append(vis);
+  const row = h('div.ansrow');
+  if (task.expr) row.append(h('span.expr.inl', prettyExpr(task.expr)), h('span.eqs', '='));
+  const f1 = Fields.make({ max: 5 }), f2 = Fields.make({ max: 3, small: true });
+  row.append(h('div.lblf', f1, h('small', T('quotient'))), h('span.qrp', '(' + T('remainder')), h('div.lblf', f2), h('span.qrp', ')'));
+  f1.onInput = () => { };
+  root.append(row);
+  return {
+    keypad: true,
+    check() { if (f1.value === '' || f2.value === '') { Fields.nextEmpty(); return null; } const ok1 = +f1.value === task.a[0], ok2 = +f2.value === task.a[1]; f1.classList.add(ok1 ? 'good' : 'bad'); f2.classList.add(ok2 ? 'good' : 'bad'); return ok1 && ok2; },
+    reveal() { f1.value = String(task.a[0]); f2.value = String(task.a[1]); f1.render(); f2.render(); f1.classList.add('shown'); f2.classList.add('shown'); },
+    answerText: () => `${task.a[0]} (${T('remainder')} ${task.a[1]})`,
+  };
+};
+
+/* duration hours/minutes */
+W.time = (task, root) => {
+  root.append(promptBox(task));
+  const vis = makeVis(task.vis); if (vis) root.append(vis);
+  const f1 = Fields.make({ max: 2 }), f2 = Fields.make({ max: 2, small: true });
+  root.append(h('div.ansrow', f1, h('span.unit', T('hours')), f2, h('span.unit', T('minutes'))));
+  return {
+    keypad: true,
+    check() { if (f1.value === '' && f2.value === '') return null; const a = +(f1.value || 0), b = +(f2.value || 0); const ok = a === task.a[0] && b === task.a[1]; f1.classList.add(ok ? 'good' : 'bad'); f2.classList.add(ok ? 'good' : 'bad'); return ok; },
+    reveal() { f1.value = String(task.a[0]); f2.value = String(task.a[1]); f1.render(); f2.render(); },
+    answerText: () => `${task.a[0]} ${T('hours')} ${task.a[1]} ${T('minutes')}`,
+  };
+};
+
+/* clock reading (time of day) */
+W.clockread = (task, root) => {
+  root.append(promptBox(task, 'whatTime'));
+  root.append(makeVis({ k: 'clock', times: [task.t] }));
+  const [hh, mm] = task.t.split(':').map(Number);
+  const f1 = Fields.make({ max: 2 }), f2 = Fields.make({ max: 2, small: true, raw: true });
+  root.append(h('div.ansrow', f1, h('span.eqs', ':'), f2));
+  return {
+    keypad: true,
+    check() { if (f1.value === '' || f2.value === '') { Fields.nextEmpty(); return null; } const a = +f1.value, b = +f2.value; const ok = (a % 12) === (hh % 12) && b === mm; f1.classList.add(ok ? 'good' : 'bad'); f2.classList.add(ok ? 'good' : 'bad'); return ok; },
+    reveal() { f1.value = String(hh); f2.value = String(mm).padStart(2, '0'); f1.render(); f2.render(); },
+    answerText: () => task.t,
+  };
+};
+
+/* column arithmetic: + − (any size), · (multi-digit × one digit) */
+W.col = (task, root) => {
+  root.append(promptBox(task, 'colCalc'));
+  const xs = String(task.x), ys = String(task.y), rs = String(task.a);
+  const n = Math.max(xs.length, ys.length, rs.length), width = n + 1;
+  const grid = h('div.colgrid', { style: { gridTemplateColumns: `repeat(${width}, var(--cw))` } });
+  const right = (s, k) => { const p = width - s.length; return k >= p ? s[k - p] : ''; };
+  for (let k = 0; k < width; k++) { if (k >= 1 && k < width - 1) grid.append(Fields.make({ max: 1, small: true, cls: 'carry', ph: '' })); else grid.append(h('div.cc')); }
+  for (let k = 0; k < width; k++) grid.append(h('div.cc', right(xs, k)));
+  for (let k = 0; k < width; k++) grid.append(h('div.cc', k === 0 ? (task.op === '·' ? '×' : task.op) : right(ys, k)));
+  grid.append(h('div.colline', { style: { gridColumn: `1 / span ${width}` } }));
+  const res = [];
+  grid.append(h('div.cc'));
+  for (let k = 1; k < width; k++) { const f = Fields.make({ max: 1, cls: 'digit', ph: '' }); res.push(f); grid.append(f); }
+  res.forEach((f, i) => f.onInput = () => { if (f.value !== '' && i > 0) Fields.focus(res[i - 1]); });
+  Fields.focus(res[res.length - 1]);
+  root.append(h('div.colwrap', grid), h('div.tip', T('carryTip')));
+  const value = () => res.map(f => f.value || '').join('');
+  return {
+    keypad: true,
+    check() {
+      const v = value(); if (v === '') return null;
+      if (res.slice(-1)[0].value === '') { Fields.focus(res[res.length - 1]); return null; }
+      const want = rs.padStart(res.length, ' ');
+      res.forEach((f, i) => { const w = want[i].trim(); const g = f.value || ''; if (g === w || (w === '' && (g === '' || g === '0'))) { if (w !== '') f.classList.add('good'); } else f.classList.add('bad'); });
+      return +v === task.a;
+    },
+    reveal() { const want = rs.padStart(res.length, ' '); res.forEach((f, i) => { f.value = want[i].trim(); f.render(); f.classList.remove('bad'); f.classList.add('shown'); }); },
+    answerText: () => fmt(task.a),
+  };
+};
+
+/* long division (burchak usulida) — step by step */
+W.ldiv = (task, root) => {
+  root.append(promptBox(task, 'longDiv'));
+  const X = String(task.x), d = task.y;
+  /* compute steps */
+  const steps = []; let cur = 0, i = 0;
+  while (i < X.length && cur * 10 + +X[i] < d && steps.length === 0 && i < X.length - 1) { cur = cur * 10 + +X[i]; i++; }
+  for (; i < X.length; i++) {
+    cur = cur * 10 + +X[i];
+    const qd = Math.floor(cur / d); steps.push({ idx: i, part: cur, qd, prod: qd * d, rest: cur - qd * d }); cur = cur - qd * d;
+  }
+  const q = steps.map(s => s.qd).join('');
+  const remainder = steps[steps.length - 1].rest;
+  const area = h('div.ldiv');
+  const left = h('div.ldl'); const right = h('div.ldr');
+  const dividend = h('div.ldnum', X.split('').map((c, k) => h('span.dg', { 'data-i': k }, c)));
+  left.append(dividend);
+  const qrow = h('div.ldq');
+  right.append(h('div.ldd', String(d)), qrow);
+  area.append(left, right);
+  root.append(h('div.ldwrap', area));
+  const msg = h('div.tip', T('qDigit')); root.append(msg);
+  let s = 0; const qfields = [];
+  const mkField = () => { const f = Fields.make({ max: 1, cls: 'digit', focus: true }); qrow.append(f); qfields.push(f); return f; };
+  let curF = mkField();
+  const cw = 1; /* em per digit */
+  function digits(s) { return s.split('').map(c => h('span.dg', c)); }
+  function drawStep(st) {
+    const endCol = st.idx; const prs = String(st.prod);
+    const line = h('div.ldline', { style: { marginLeft: (endCol + 1 - prs.length) + 'em' } }, h('span.minus', '−'), digits(prs));
+    const ul = h('div.ldul', { style: { marginLeft: (endCol + 1 - Math.max(prs.length, String(st.part).length)) + 'em', width: Math.max(prs.length, String(st.part).length) + 'em' } });
+    left.append(line, ul);
+    const hasNext = st.idx + 1 < X.length;
+    const restS = hasNext ? (st.rest ? String(st.rest) : '') + X[st.idx + 1] : String(st.rest);
+    const endR = hasNext ? endCol + 1 : endCol;
+    left.append(h('div.ldline.rest', { style: { marginLeft: (endR + 1 - restS.length) + 'em' } }, digits(restS)));
+  }
+  return {
+    keypad: true, multi: true,
+    check() {
+      if (curF.value === '') return null;
+      const st = steps[s];
+      if (+curF.value !== st.qd) { curF.classList.add('bad'); Play.stepWrong(curF); curF.value = ''; setTimeout(() => { curF.classList.remove('bad'); curF.render(); }, 600); return 'step'; }
+      curF.classList.add('good'); curF.disabled = true; Snd.letter();
+      $$('.dg', dividend).forEach(sp => { if (+sp.dataset.i <= st.idx) sp.classList.add('used'); });
+      drawStep(st);
+      s++;
+      if (s >= steps.length) { msg.textContent = `${fmt(task.x)} : ${d} = ${fmt(+q)}` + (remainder ? ` (${T('remainder')} ${remainder})` : ''); return true; }
+      curF = mkField(); return 'step';
+    },
+    reveal() {
+      while (s < steps.length) { curF.value = String(steps[s].qd); curF.render(); curF.classList.add('shown'); curF.disabled = true; drawStep(steps[s]); s++; if (s < steps.length) curF = mkField(); }
+    },
+    answerText: () => fmt(+q),
+  };
+};
+
+/* secret word cipher: several expressions, each gives a letter */
+W.cipher = (task, root) => {
+  /* task.items: [[letter, expr or value, answer]], task.word, task.mode: given/asc/desc/steps, task.seq (values in word order) */
+  const head = h('div.cipherhead', h('div.ctitle', '🔐 ' + T('secretWord')), task.q ? h('div.qtext', tr(task.q)) : null,
+    h('div.tip', T({ asc: 'orderAsc', desc: 'orderDesc', given: 'orderGiven', steps: 'orderSteps' }[task.mode] || 'orderGiven')));
+  root.append(head);
+  if (task.expr) root.append(h('div.expr.big', prettyExpr(task.expr)));
+  const slots = h('div.wordslots');
+  const word = task.letters; // array of letters in final order
+  const slotEls = word.map(l => { const s = h('div.slot', ''); slots.append(s); return s; });
+  root.append(slots);
+  const list = h('div.cipherlist');
+  const rows = [];
+  task.items.forEach((it, k) => {
+    const f = Fields.make({ max: 6, focus: k === 0 });
+    const isEq = it.e && it.e.includes('□');
+    const row = h('div.crow', h('span.cl', it.l), h('span.ce', it.e ? prettyExpr(it.e) : ''), h('span.eqs', isEq ? '□ =' : '='), f);
+    f.addEventListener('pointerdown', () => { });
+    rows.push({ row, f, it });
+    list.append(row);
+  });
+  root.append(list);
+  let solved = 0;
+  return {
+    keypad: true, multi: true,
+    check() {
+      const r = rows.find(x => x.f === Fields.active) || rows.find(x => !x.f.disabled && x.f.value !== '');
+      if (!r || r.f.value === '') { Fields.nextEmpty(); return null; }
+      if (+r.f.value !== r.it.v) { r.f.classList.add('bad'); Play.stepWrong(r.f); setTimeout(() => { r.f.value = ''; r.f.classList.remove('bad'); r.f.render(); }, 700); return 'step'; }
+      r.f.classList.add('good'); r.f.disabled = true; r.row.classList.add('done'); solved++;
+      Snd.letter();
+      (r.it.pos || []).forEach(p => { slotEls[p].textContent = word[p]; slotEls[p].classList.add('open'); FX.pop(slotEls[p]); });
+      if (solved >= rows.length) { slots.classList.add('win'); return true; }
+      Fields.nextEmpty(); return 'step';
+    },
+    reveal() { rows.forEach(r => { r.f.value = String(r.it.v); r.f.render(); r.f.disabled = true; }); slotEls.forEach((s, p) => { s.textContent = word[p]; s.classList.add('open'); }); },
+    answerText: () => word.join(''),
+    after: task.info,
+  };
+};
+
+/* turn raw cipher spec into widget-ready task */
+function buildCipher(c) {
+  /* c: {word:'BIN-KENT' letters separated by '-' or array, items:[[letter, expr]], mode, seq?(values for given order)} */
+  const letters = Array.isArray(c.word) ? c.word : c.word.split('-');
+  const items = c.items.map(([l, e, v]) => ({ l, e: typeof e === 'string' ? e : null, v: v ?? (typeof e === 'number' ? e : evalExpr(e)) }));
+  let order = [];
+  if (c.mode === 'asc' || c.mode === 'desc') {
+    const used = items.filter(x => !c.skip || !c.skip.includes(x.l + ':' + x.v)).filter(x => c.filter ? c.filter(x.v) : true);
+    order = used.slice().sort((a, b) => c.mode === 'asc' ? a.v - b.v : b.v - a.v);
+    order.forEach((it, p) => { it.pos = (it.pos || []).concat(p); });
+  } else {
+    const seq = c.seq || items.map(x => x.v);
+    seq.forEach((v, p) => {
+      const same = x => x.v === v && x.l === letters[p];
+      const it = items.find(x => same(x) && !x.pos) || items.find(same) || items.find(x => x.v === v);
+      if (it) it.pos = (it.pos || []).concat(p);
+    });
+  }
+  return { type: 'cipher', q: c.q, expr: c.expr, letters, items: c.mode === 'steps' ? items : items, mode: c.mode || 'given', info: c.info, skill: 'cipher', src: 'tb', ex: c.ex, hint: c.hint || (c.mode === 'steps' ? HINTS.order : null) };
+}

@@ -114,9 +114,9 @@ const spriteOf = m => ((typeof Stage3D !== 'undefined') ? Stage3D.sprite(m) : ''
 function applyCalm() { document.documentElement.classList.toggle('calm', !!Store.data.settings.calm); }
 /* Bo‘tajon gapiradi: pufakcha + mimika rasmi + ovoz */
 function speak(text, mood, opts = {}) {
-  $$('.mascot').forEach(m => { if (m.closest('.sheet') && !opts.sheet) return; const b = $('.bubble', m); if (b) b.textContent = text; const im = $('img.mimg', m); if (im) im.src = spriteOf(mood === 'sad' ? 'think' : mood || 'idle'); m.classList.remove('happy', 'sad'); if (mood) { void m.offsetWidth; m.classList.add(mood); } });
-  if (window.THREE) { Stage3D.setMood(mood || 'idle'); }
   const dur = opts.silent ? 0 : Voice.say(opts.voice || text, opts.extra);
+  $$('.mascot').forEach(m => { if (m.closest('.sheet') && !opts.sheet) return; const b = $('.bubble', m); if (b) { b.textContent = text; b.classList.remove('b-in'); void b.offsetWidth; b.classList.add('b-in'); } Mascot.set($('img.mimg', m), mood || 'idle', Mascot.talkFor(text, dur)); });
+  if (window.THREE) { Stage3D.setMood(mood || 'idle'); }
   if (window.THREE && dur) Stage3D.talk(dur);
 }
 function modal(content, opts = {}) {
@@ -142,7 +142,8 @@ function setLang(l) { I18N.lang = l; Store.data.settings.lang = l; document.docu
 function bottomNav() { return null; }
 function mascot(text, mood = '', opts = {}) {
   if (opts.live) return h('div.mascot' + (mood ? '.' + mood : ''), h('div.mstage', { 'data-mode': opts.mode || 'solo', 'data-monster': opts.monster || '' }), h('div.bubble', text));
-  return h('div.mascot' + (mood ? '.' + mood : '') + (opts.sm ? '.sm' : ''), h('img.mimg', { src: spriteOf(mood === 'sad' ? 'think' : mood || 'idle'), alt: T('mascotName') }), h('div.bubble', text));
+  const md = mood === 'sad' ? 'think' : mood || 'idle';
+  return h('div.mascot' + (opts.sm ? '.sm' : ''), h('img.mimg.m-' + md, { src: spriteOf(md), alt: T('mascotName'), 'data-mood': md }), h('div.bubble', text));
 }
 /* keyingi o‘ynaladigan dars (xaritadagi bitta katta tugma uchun) */
 function nextLevel(p) {
@@ -161,13 +162,14 @@ const Screens = {
     this.current = this.profiles;
     const d = Store.data;
     screen('profiles',
-      h('div.hero', h('div.logo', h('img', { src: spriteOf('happy'), alt: '' })), h('h1.wordmark', { html: tr(L('Matematika <span>sayohati</span>', 'Математическое <span>путешествие</span>')) }), h('p.sub', T('appSub')),
+      h('div.hero', h('div.logo', h('img.mimg.m-happy', { src: spriteOf('happy'), alt: '', 'data-mood': 'happy' })), h('h1.wordmark', { html: tr(L('Matematika <span>sayohati</span>', 'Математическое <span>путешествие</span>')) }), h('p.sub', T('appSub')),
         h('div.langsw', ['uz', 'ru'].map(l => h('button.btn' + (I18N.lang === l ? '.on' : ''), { onclick: () => { setLang(l); Voice.loadPack(l); this.profiles(); } }, l === 'uz' ? 'O‘zbekcha' : 'Русский')))),
       h('h2.center', T('who')),
       h('div.plist',
         d.profiles.map(p => h('button.pcard', { onclick: () => { Snd.init(); Snd.click(); d.current = p.id; save(); onLogin(); } }, h('div', { html: avatarHTML(p, true) }), h('b', p.name), h('small', T('doneLessons', doneCount(p), LEVELS.filter(x => !x.isBoss).length)))),
         h('button.pcard.add', { onclick: () => { Snd.init(); this.newPlayer(); } }, h('div.plus', '+'), h('b', T('newPlayer')))),
       h('p.note', T('playersHint')), h('p.note.small', T('install')));
+    Anim.stagger($('.plist'), '.pcard', 70, 150);
   },
   newPlayer() {
     let ava = 'a1', name = '', teacher = false;
@@ -235,6 +237,7 @@ const Screens = {
       try { World3D.mount(ww, { part, states, current: curId, trainColor: null, onPick: pickSt }); }
       catch (e) { console.warn(e); }
     }
+    Anim.stagger($('.mapbottom'), '.gbtn, .cta', 90, 250); Anim.stagger($('.maptop'), '.plate, .partseg, .hudr', 70, 100);
     Music.play('map');
     if (openCh) setTimeout(() => this.station(openCh), 350);
     else setTimeout(() => speak(phrase.text, 'happy', { voice: phrase.voice }), 700);
@@ -276,7 +279,7 @@ const Screens = {
       h('div.sthead', { style: { '--sc': c.color } }, h('div.sthemoji', c.emoji), h('div', h('h2', tr(c.city)), h('p', tr(c.title)), h('small', tr(c.range))), icBtn('close', close, T('back'), '.xbtn')),
       mascot(tr(c.intro), 'happy', { sm: true }), h('h3.lhead', T('chooseLesson')), path,
       h('div.chestrow', chest, h('div', tr(L('Bekatni to‘liq tugating va otkritka oling!', 'Пройди всю станцию и получи открытку!')))));
-    document.body.append(bg, sh);
+    document.body.append(bg, sh); Anim.stagger(path, '.node', 70, 220);
     setTimeout(() => { if ((typeof World3D !== 'undefined') && sh.isConnected) World3D.pause(true); }, 900);
     speak(tr(c.intro), 'happy', { sheet: true });
   },
@@ -296,7 +299,7 @@ const Screens = {
         r.boss ? h('div.bigemoji', r.win ? '🏆' : '🤝') : h('div.bigstars', [1, 2, 3].map(i => h('span.bs' + (r.stars >= i ? '.on' : ''), { style: { animationDelay: (i * .35) + 's' } }))),
         mascot(msg, 'happy'),
         h('div.resstats',
-          h('div', h('b', h('span.coin'), '+' + r.coins), h('small', T('coins'))),
+          h('div', h('b', h('span.coin'), h('span#rcoins', '+0')), h('small', T('coins'))),
           h('div', h('b', r.firstTry + '/' + r.total), h('small', T('firstTry'))),
           h('div', h('b', '+' + r.xp), h('small', 'XP'))),
         r.rewards.length ? h('div.rewards', r.rewards) : null,
@@ -306,6 +309,8 @@ const Screens = {
           icBtn('map', () => r.back(), T('toMap')))));
     Music.stop();
     Music.jingle('win');
+    Anim.stagger($('.resstats'), 'div', 90, 900); Anim.countUp($('#rcoins'), r.coins, 1000, '+');
+    $$('.bs.on').forEach((st, i) => setTimeout(() => { Anim.burst(st, 10, { dist: 60 }); Snd.coin(); }, 350 * (i + 1) + 300));
     const big = r.win || r.stars === 3; setTimeout(() => FX.confetti(big ? 120 : 60), r.boss ? 300 : 1250);
     if (r.boss && r.win && window.THREE) { /* tong otdi */ }
     setTimeout(() => speak(msg, 'happy'), 600);
@@ -491,7 +496,7 @@ function bossIntro(b) {
   const n = b.hearts || 5;
   const m = modal(h('div.bossintro',
     h('h2', tr(b.title)),
-    h('div.vs', h('img', { src: spriteOf('help'), alt: '' }), h('b', 'VS'), h('div.mon', b.monster)),
+    h('div.vs', h('img.mimg.m-help', { src: spriteOf('help'), alt: '', 'data-mood': 'help' }), h('b', 'VS'), h('div.mon', b.monster)),
     h('h3', tr(b.name)), h('p', T('bossIntro', tr(b.name))),
     h('div.hearts', { style: { justifyContent: 'center', margin: '10px 0' } }, Array.from({ length: n }, () => h('span.heart'))),
     h('button.btn.big.go', { onclick: () => { m.close(); Snd.boss(); Play.start({ lvl: b, tasks, mode: 'boss', title: tr(b.title), sub: tr(b.name), hearts: n }); } }, '⚔️ ' + T('play'))), { cls: 'night', onClose: () => Voice.stop() });
@@ -527,7 +532,7 @@ const Play = {
     const trainE = (TRAINS.find(x => x.id === p.train) || TRAINS[0]).e;
     const ribbon = h('div.ribbon', h('div.rail', h('div.fill', { style: { width: pct(this.idx) + '%' } }), cfg.tasks.map((x, k) => h('div.stop' + (k < this.idx ? (this.res[k] === false ? '.retry' : '.done') : ''), { style: { left: pct(k) + '%' } })), h('div.tr', { style: { left: pct(this.idx) + '%' } }, trainE)));
     const card = h('div.card' + (t.src === 'gen' ? '.gen' : ''));
-    this.mascotEl = h('div.cmascot.mascot', h('img.mimg', { src: spriteOf('idle'), alt: T('mascotName') }), h('div.bubble', tr(pick(PHRASES.start))));
+    this.mascotEl = h('div.cmascot.mascot', h('img.mimg.m-idle', { src: spriteOf('idle'), alt: T('mascotName'), 'data-mood': 'idle' }), h('div.bubble', tr(pick(PHRASES.start))));
     card.append(this.mascotEl);
     card.append(h('div.ttag' + (t.src === 'gen' ? '.g' : ''), t.src === 'gen' ? '🧩 ' + T('extraTask') : '📖 ' + T('textbookTask') + (t.ex ? ' · ' + tr(t.ex) : '')));
     const body = h('div.tbody'); card.append(body);
@@ -548,6 +553,8 @@ const Play = {
     document.body.classList.add('playing'); if (boss) document.body.classList.add('bossbody');
     const col = cfg.lvl.chapter ? cfg.lvl.chapter.color : '#F2A918'; document.body.style.setProperty('--sc', col);
     if (keys) Keypad.sync();
+    if (this.idx > 0) setTimeout(() => Anim.puff($('.ribbon .tr')), 300);
+    Anim.stagger(card, '.ttag, .tbody > *', 60, 120);
     if (keys && innerWidth <= 980 && Fields.active) setTimeout(() => { const f = Fields.active; if (f && f.isConnected) f.scrollIntoView({ block: 'center' }); }, 60);
     this.active = true;
     if (boss && window.THREE) Stage3D.setTyping(true);
@@ -568,10 +575,10 @@ const Play = {
   readTask() { if (!this.active) return; const { main, extra } = this.promptOf(this.task); const d = Voice.say(main, extra); if (d && window.THREE) Stage3D.talk(d); },
   say(text, mood, silent) {
     if (!this.mascotEl) return;
-    $('.bubble', this.mascotEl).textContent = text;
-    const im = $('img.mimg', this.mascotEl); if (im) im.src = spriteOf(mood === 'sad' ? 'think' : mood || 'idle');
-    this.mascotEl.classList.remove('happy', 'sad'); if (mood) { void this.mascotEl.offsetWidth; this.mascotEl.classList.add(mood); }
-    if (!silent) { const d = Voice.say(text.replace(/^💡 /, '')); if (d && window.THREE && this.cfg.mode === 'boss') Stage3D.talk(d); }
+    const b = $('.bubble', this.mascotEl); b.textContent = text; b.classList.remove('b-in'); void b.offsetWidth; b.classList.add('b-in');
+    const d = silent ? 0 : Voice.say(text.replace(/^💡 /, ''));
+    Mascot.set($('img.mimg', this.mascotEl), mood || 'idle', Mascot.talkFor(text, d));
+    if (d && window.THREE && this.cfg.mode === 'boss') Stage3D.talk(d);
   },
   okPressed() {
     if (this.revealed) { this.next(); return; }
@@ -600,7 +607,7 @@ const Play = {
       const gain = first ? 5 + Math.min(this.combo, 5) + (t.type === 'cipher' ? 15 : 0) + (t.type === 'ldiv' || t.type === 'col' ? 3 : 0) : 2;
       this.coins += gain; this.xp += first ? 10 : 4; addCoins(gain);
       if (this.stepMist === 0 && this.attempts === 0) this.recordSkill(true);
-      Snd.ok(); if (el) FX.coinsTo(el, Math.min(8, 2 + Math.round(gain / 3)));
+      Snd.ok(); if (el) { Anim.burst(el, 14); FX.floatText(el, '+' + gain); FX.coinsTo(el, Math.min(8, 2 + Math.round(gain / 3))); }
       this.res[this.idx] = this.attempts === 0 && this.stepMist === 0;
       this.say(tr(pick(PHRASES.ok)), 'happy', true);
       if (boss) { if (window.THREE) Stage3D.setTyping(false); this.bossDamage(); }

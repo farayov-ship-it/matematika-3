@@ -35,7 +35,7 @@ const World3D = (() => {
   }
   function colorAt(x, z, y) {
     const c = new T.Color();
-    if (y < -1) return y < -14 ? c.set('#EAF6FF') : c.set('#B07A4F').lerp(new T.Color('#EAF6FF'), Math.min(1, (-y - 1) / 13));
+    if (y < -1) return y < -14 ? c.set('#EAF6FF') : c.set('#E2B47A').lerp(new T.Color('#EAF6FF'), Math.min(1, (-y - 1) / 13));
     if (y > 8.5) return c.set('#F4F1EA');
     if (y > 5) return c.set('#9C8A74');
     const green = Math.max(0, 1 - Math.min(...Object.values(POS).map(([sx, sz]) => Math.hypot(x - sx, z - sz))) / 16);
@@ -62,7 +62,7 @@ const World3D = (() => {
     const rock = new T.ConeGeometry(1, 1, 40, 6, true); const rp = rock.attributes.position;
     for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i); const a = Math.atan2(z, x); const k = islandR(Math.cos(a) * RX, Math.sin(a) * RZ) * (1 + (hash(i, 3) - .5) * .08); rp.setXYZ(i, x * RX * k * .98, y * 34 - 19, z * RZ * k * .98); }
     rock.rotateX(Math.PI); rock.computeVertexNormals();
-    { const rc = [], top = new T.Color('#B07A4F'), bot = new T.Color('#EAF6FF'); for (let i = 0; i < rp.count; i++) { const k = Math.min(1, Math.max(0, (rp.getY(i) - 37 + 35) / 34)); const c = bot.clone().lerp(top, Math.pow(k, .6)); rc.push(c.r, c.g, c.b); } rock.setAttribute('color', new T.Float32BufferAttribute(rc, 3)); }
+    { const rc = [], top = new T.Color('#E2B47A'), bot = new T.Color('#EAF6FF'); for (let i = 0; i < rp.count; i++) { const k = Math.min(1, Math.max(0, (rp.getY(i) - 37 + 35) / 34)); const c = bot.clone().lerp(top, Math.pow(k, .6)); rc.push(c.r, c.g, c.b); } rock.setAttribute('color', new T.Float32BufferAttribute(rc, 3)); }
     const rm = new T.Mesh(rock, mat('#ffffff', { side: T.DoubleSide, vertexColors: true })); rm.position.y = -37; scene.add(rm);
     /* daryolar */
     [RIV1, RIV2].forEach(R => {
@@ -87,6 +87,27 @@ const World3D = (() => {
     }
     im1.count = a; im2.count = b; im3.count = c;
     [im1, im2, im3].forEach(m => { scene.add(m); });
+  }
+  /* qushlar galasi: orol ustida aylanadi, qanot qoqadi */
+  let birds = [];
+  function birdsMake() {
+    const wingGeo = new T.BufferGeometry(); wingGeo.setAttribute('position', new T.Float32BufferAttribute([0, 0, -.5, 0, 0, .5, 1.8, 0, .1], 3)); wingGeo.computeVertexNormals();
+    const m = new T.MeshBasicMaterial({ color: '#2B3A5C', side: T.DoubleSide });
+    for (let i = 0; i < 9; i++) {
+      const b = new T.Group(); const body = new T.Mesh(new T.SphereGeometry(.35, 6, 4), m); body.scale.set(1, .7, 2); b.add(body);
+      const l = new T.Mesh(wingGeo, m), r = new T.Mesh(wingGeo, m); r.scale.x = -1; b.add(l, r);
+      b.userData = { l, r, ph: Math.random() * 6, off: new T.Vector3((i % 3) * 3 - 3, Math.random() * 2, Math.floor(i / 3) * 3), flock: i < 5 ? 0 : 1 };
+      b.scale.setScalar(1.1); scene.add(b); birds.push(b);
+    }
+  }
+  function birdsTick(t) {
+    birds.forEach(b => {
+      const u = b.userData, k = u.flock ? -1 : 1, R = u.flock ? 55 : 75, sp = u.flock ? .11 : .08;
+      const a = t * sp * k + u.flock * 2.5, cx = Math.cos(a) * R, cz = Math.sin(a) * R * .65;
+      b.position.set(cx + u.off.x, 34 + u.flock * 6 + u.off.y + Math.sin(t + u.ph) * 1.2, cz + u.off.z);
+      b.rotation.y = -a * k + (k > 0 ? Math.PI : 0);
+      const f = Math.sin(t * 9 + u.ph) * .7; u.l.rotation.z = f; u.r.rotation.z = -f;
+    });
   }
   function cloudsMake() {
     const g = new T.IcosahedronGeometry(1, 1), m = new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true, transparent: true, opacity: .95 });
@@ -257,7 +278,7 @@ const World3D = (() => {
     scene.add(new T.HemisphereLight('#BFE9FF', '#E8B07A', 1.6)); const rimL = new T.DirectionalLight('#7FD7FF', .9); rimL.position.set(70, 40, -80); scene.add(rimL);
     const sun = new T.DirectionalLight('#FFE2B0', 2.6); sun.position.set(-60, 90, 40);
     Object.assign(sun.shadow.camera, { left: -95, right: 95, top: 70, bottom: -70, near: 10, far: 260 }); sun.shadow.bias = -.0005; scene.add(sun);
-    terrain(); trees(); cloudsMake();
+    terrain(); trees(); cloudsMake(); birdsMake();
     for (const id in POS) {
       const g = new T.Group(); const [x, z] = POS[id]; const y = height(x, z); g.position.set(x, y, z);
       const ch = CHAPTERS.find(c => c.id === id); const color = ch ? ch.color : '#ffc93c';
@@ -332,12 +353,12 @@ const World3D = (() => {
       placeTrain(trainT);
     }
     smoke = smoke.filter(s => { s.life -= dt; s.m.position.y += dt * 1.6; s.m.scale.multiplyScalar(1 + dt * .9); s.m.material.opacity = Math.max(0, s.life / 2) * .8; if (s.life <= 0) { scene.remove(s.m); return false; } return true; });
-    clouds.forEach(c => { c.position.x += c.userData.v * dt; if (c.position.x > 110) c.position.x = -110; });
+    clouds.forEach(c => { c.position.x += c.userData.v * dt; if (c.position.x > 110) c.position.x = -110; }); birdsTick(time);
     if (paused) return;
     const W2 = canvas.clientWidth / 2, H2 = canvas.clientHeight / 2;
     stations.forEach((s, i) => {
       if (s.landmark.userData.spin) s.landmark.userData.spin.rotation.y += dt * .5;
-      if (s.state === 'current') { s.ring.scale.setScalar(1 + Math.sin(time * 2.4) * .04); }
+      if (s.state === 'current') { s.ring.scale.setScalar(1 + Math.sin(time * 2.4) * .04); s.landmark.scale.set(1 - Math.sin(time * 3) * .012, 1 + Math.sin(time * 3) * .02, 1 - Math.sin(time * 3) * .012); }
       if (s.lock.visible) s.lock.rotation.y = Math.sin(time + i) * .3;
       if (s.el && s.el.style.display !== 'none') { _v.set(s.group.position.x, s.group.position.y + 13, s.group.position.z).project(camera); const sy = -_v.y * H2 + H2; const vis = _v.z < 1 && Math.abs(_v.x) < 1.05 && sy > 120 && sy < H2 * 2 - 120; s.el.style.visibility = vis ? 'visible' : 'hidden'; if (vis) s.el.style.transform = `translate(${(_v.x * W2 + W2).toFixed(1)}px, ${(-_v.y * H2 + H2).toFixed(1)}px) translate(-50%, -100%)`; }
     });

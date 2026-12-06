@@ -70,9 +70,9 @@ const Stage3D = (() => {
   }
   function poseCamel(c, m, t = 0) {
     const u = c.userData;
-    const blink = m !== 'happy' && m !== 'cheer' && (t % 3.6) < .12;
+    const blink = m === 'blink' || (m !== 'happy' && m !== 'cheer' && (t % 3.6) < .12);
     let lid = blink ? 1 : .2, brL = 0, brR = 0, brY = .5, pupX = 0, pupY = 0, open = false;
-    if (m === 'happy' || m === 'cheer' || m === 'help') { brY = .56; brL = .2; brR = -.2; open = true; lid = .2; }
+    if (m === 'happy' || m === 'cheer' || m === 'help') { brY = .56; brL = .2; brR = -.2; open = true; lid = m === 'happy' ? .45 : .2; }
     else if (m === 'think' || m === 'sad') { brL = -.25; brR = -.05; brY = .54; pupX = .06; pupY = .06; lid = .45; }
     else if (m === 'talk') { open = (Math.sin(t * 14) > 0); }
     u.lids.forEach(l => { l.scale.y = .2 + lid * .9; l.position.y = .38 - lid * .18; });
@@ -237,7 +237,7 @@ const Stage3D = (() => {
     if (!window.THREE) return false;
     init(); mode = m; el.append(canvas);
     if (monster) { scene.remove(monster); monster = null; }
-    if (m === 'duel') { monster = makeMonster(monsterEmoji); scene.add(monster); }
+    if (m === 'duel') { monster = makeMonster(monsterEmoji); monster.userData.enterT = 1.1; scene.add(monster); }
     fx.forEach(f => scene.remove(f.m)); fx = [];
     layout(); resize(); requestAnimationFrame(resize);
     if (!running) { running = true; loop(); }
@@ -276,7 +276,8 @@ const Stage3D = (() => {
     camel.position.y = baseY;
     if (monster) {
       const k = monster.userData, base = 3.0;
-      if (!k.dead) monster.position.y = typing ? 0 : Math.abs(Math.sin(t * 1.6)) * .08;
+      if (k.enterT > 0) { k.enterT = Math.max(0, k.enterT - dt); const e = 1 - k.enterT / 1.1; const b = e < .55 ? (1 - e / .55) * 7 : Math.abs(Math.sin((e - .55) / .45 * Math.PI * 2)) * .6 * (1 - e); monster.position.y = b; monster.scale.set(1 + (e > .5 && e < .7 ? .15 : 0), 1 - (e > .5 && e < .7 ? .15 : 0), 1); }
+      else if (!k.dead) { monster.position.y = typing ? Math.sin(t * 1.4) * .04 : Math.abs(Math.sin(t * 1.6)) * .08; monster.scale.set(1 + Math.sin(t * 2.2) * .012, 1 - Math.sin(t * 2.2) * .012, 1); }
       if (k.spin) k.g.children.forEach((c, i) => { if (c.geometry && c.geometry.type === 'TorusGeometry') c.rotation.z += dt * (1 + i * .3); });
       k.flash = Math.max(0, k.flash - dt * 3);
       if (k.body && k.body.material.emissive) { if (!k.body.material.userData.own) { k.body.material = k.body.material.clone(); k.body.material.userData.own = true; } const tellGlow = k.tellT > 0 ? .6 + Math.sin(t * 30) * .3 : 0; k.body.material.emissive.set(k.tellT > 0 ? '#F2A918' : '#FFFFFF'); k.body.material.emissiveIntensity = Math.max(k.flash, tellGlow); }
@@ -307,7 +308,7 @@ const Stage3D = (() => {
       const sc = new T.Scene(); sc.add(new T.HemisphereLight('#FFF1DC', '#C99A66', 1.7)); const k = new T.DirectionalLight('#FFE2B0', 2.3); k.position.set(-3, 8, 7); sc.add(k);
       const c = makeCamel(); c.rotation.y = .32; sc.add(c);
       const cam = new T.PerspectiveCamera(26, 1, .1, 50); cam.position.set(.2, 2.2, 10); cam.lookAt(0, 1.7, 0);
-      ['idle', 'happy', 'think', 'talk', 'help'].forEach(m => { poseCamel(c, m, 1); c.userData.head.rotation.z = m === 'think' ? .12 : m === 'happy' ? -.06 : 0; r.render(sc, cam); SPRITES[m] = cv.toDataURL('image/png'); });
+      ['idle', 'blink', 'happy', 'think', 'talk', 'help'].forEach(m => { poseCamel(c, m, 1); c.userData.head.rotation.z = m === 'think' ? .12 : m === 'happy' ? -.06 : 0; r.render(sc, cam); SPRITES[m] = cv.toDataURL('image/png'); });
       r.dispose(); if (r.forceContextLoss) r.forceContextLoss();
     } catch (e) { console.warn('bake', e); }
     return SPRITES;
@@ -315,5 +316,5 @@ const Stage3D = (() => {
   const FALLBACK = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><ellipse cx="60" cy="108" rx="34" ry="6" fill="#0002"/><ellipse cx="60" cy="88" rx="34" ry="24" fill="#DFA25A" stroke="#3A2414" stroke-width="4"/><circle cx="60" cy="48" r="32" fill="#DFA25A" stroke="#3A2414" stroke-width="4"/><ellipse cx="60" cy="62" rx="18" ry="11" fill="#F2D3A0"/><circle cx="48" cy="44" r="8" fill="#fff"/><circle cx="72" cy="44" r="8" fill="#fff"/><circle cx="49" cy="45" r="4.5" fill="#1D1A26"/><circle cx="73" cy="45" r="4.5" fill="#1D1A26"/><path d="M53 66q7 6 14 0" stroke="#6B2E14" stroke-width="3" fill="none"/><path d="M40 20h40l-4 -10h-32z" fill="#1D1A26" stroke="#3A2414" stroke-width="3"/><ellipse cx="60" cy="80" rx="22" ry="6" fill="#1FA5B4" stroke="#3A2414" stroke-width="3"/></svg>');
   function sprite(m = 'idle') { const s = bake(); m = m === 'sad' ? 'think' : m === 'cheer' ? 'happy' : m; return s[m] || s.idle || FALLBACK; }
 
-  return { mount, setMood, talk, setTyping, shoot: cb => shoot(true, cb), monsterAttack, monsterDie, resize, sprite, bake, get ok() { return !!window.THREE; } };
+  return { mount, setMood, talk, setTyping, shoot: cb => { setMood('happy'); shoot(true, cb); }, monsterAttack, monsterDie, resize, sprite, bake, get ok() { return !!window.THREE; } };
 })();

@@ -133,6 +133,7 @@ const Snd = {
   ok() { this.tone(660, 0.1, 'triangle'); this.tone(880, 0.12, 'triangle', 0.18, 0.09); this.tone(1320, 0.16, 'sine', 0.12, 0.18); },
   bad() { this.tone(330, 0.12, 'sine', 0.08, 0, 0.85); this.tone(262, 0.16, 'sine', 0.07, 0.1, 0.9); },
   coin() { this.tone(988, 0.07, 'square', 0.06); this.tone(1319, 0.18, 'square', 0.06, 0.07); },
+  whistle() { [[740, 0], [932, 0], [740, .55], [932, .55]].forEach(([f, w]) => this.tone(f, .42, 'triangle', .05, w)); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, k) => this.tone(f, 0.16, 'triangle', 0.16, k * 0.11)); },
   boss() { this.tone(110, 0.3, 'sawtooth', 0.08, 0, 1.5); this.tone(90, 0.4, 'square', 0.05, 0.2, 0.6); },
   hit() { this.tone(300, 0.08, 'square', 0.1, 0, 0.5); this.tone(150, 0.15, 'noise' === 'x' ? 'sine' : 'triangle', 0.1, 0.05); },

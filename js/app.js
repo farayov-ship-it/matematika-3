@@ -243,9 +243,10 @@ const Screens = {
     Music.play('map');
     p.seenSt = p.seenSt || [];
     const fresh = cur && !p.seenSt.includes(cur.id) && p.seenSt.length > 0;
+    const prevId = p.seenSt[p.seenSt.length - 1];
     if (cur && !p.seenSt.includes(cur.id)) { p.seenSt.push(cur.id); save(); }
     if (openCh) setTimeout(() => this.station(openCh), 350);
-    else if (fresh) setTimeout(() => newStationCelebrate(cur), 900);
+    else if (fresh) setTimeout(() => travelTo(prevId, cur), 700);
     else setTimeout(() => speak(phrase.text, 'happy', { voice: phrase.voice }), 700);
   },
 
@@ -450,6 +451,18 @@ function touchStreak(p) {
     p.streak = p.lastDay === yd ? p.streak + 1 : 1; p.lastDay = t; save();
   }
 }
+/* poyezd sayohati: oldingi bekatdan yangisiga, keyin bayram */
+function travelTo(prevId, c) {
+  const prev = CHAPTERS.find(x => x.id === prevId);
+  if (!(window.THREE && typeof World3D !== 'undefined' && World3D.ok && prev && prev.part === c.part)) { newStationCelebrate(c); return; }
+  const banner = h('div.travelban', h('img.mimg.m-happy', { src: spriteOf('happy'), alt: '', 'data-mood': 'happy' }), h('div', h('small', '🚆 ' + tr(prev.city) + ' → ' + tr(c.city)), h('b', T('travelTo').replace('{0}', tr(c.city)))));
+  $('.screen.map3d').append(banner); Mascot.set($('img', banner), 'happy', 2.5);
+  Snd.whistle ? Snd.whistle() : Snd.coin();
+  Voice.say(T('travelTo').replace('{0}', tr(c.city)));
+  $$('.mapmascot, .mapbottom, .questbtn, .chestbtn').forEach(x => x.classList.add('hidetrip'));
+  World3D.travel(prev.id, c.id, () => { banner.classList.add('out'); setTimeout(() => banner.remove(), 400); $$('.hidetrip').forEach(x => x.classList.remove('hidetrip')); newStationCelebrate(c); });
+}
+
 /* yangi bekat ochilganda bayram */
 function newStationCelebrate(c) {
   Snd.win(); Music.jingle('win'); FX.confetti(140);
@@ -471,10 +484,10 @@ const QUESTS = {
 };
 function dailyQuests(p) {
   const t = today();
-  if (!p.daily || p.daily.day !== t) {
+  if (!p.daily || p.daily.day !== t || p.daily.q.some(q => !QUESTS[q.id])) {
     let hsh = 0; for (const ch of t + p.id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
     const pool = ['lessons', 'stars3', 'combo', 'cipher', 'arcade'];
-    const a = pool[hsh % pool.length]; const rest = pool.filter(x => x !== a); const b = rest[(hsh >> 5) % rest.length];
+    const a = pool[hsh % pool.length]; const rest = pool.filter(x => x !== a); const b = rest[(hsh >>> 5) % rest.length];
     p.daily = { day: t, q: ['correct', a, b].map(id => ({ id, prog: 0 })), claimed: false }; save();
   }
   return p.daily;
@@ -582,7 +595,7 @@ const Play = {
   heartsEl() { return Array.from({ length: this.cfg.hearts }, (_, k) => h('span.heart' + (k < this.hearts ? '' : '.off'))); },
   render() {
     const p = P(); const cfg = this.cfg; const t = this.task; const boss = cfg.mode === 'boss';
-    Fields.reset(); this.attempts = 0; this.stepMist = 0; this.locked = false; this.hintLvl = 0; this.hinted = false; this.stepHit = false; this.revealed = false;
+    this.rid = (this.rid || 0) + 1; Fields.reset(); this.attempts = 0; this.stepMist = 0; this.locked = false; this.hintLvl = 0; this.hinted = false; this.stepHit = false; this.revealed = false;
     const n = cfg.tasks.length, pct = k => (n > 1 ? 100 * k / (n - 1) : 0);
     const trainE = (TRAINS.find(x => x.id === p.train) || TRAINS[0]).e;
     const ribbon = h('div.ribbon', h('div.rail', h('div.fill', { style: { width: pct(this.idx) + '%' } }), cfg.tasks.map((x, k) => h('div.stop' + (k < this.idx ? (this.res[k] === false ? '.retry' : '.done') : ''), { style: { left: pct(k) + '%' } })), h('div.tr', { style: { left: pct(this.idx) + '%' } }, trainE)));
@@ -673,12 +686,12 @@ const Play = {
         setTimeout(() => { Music.jingle('win'); FX.confetti(90); modal(h('div.factcard', isNew ? h('div.newtag', T('newCard')) : null, h('div.fword', t.letters.map(x => h('span', x))), h('p', tr(t.info))), { onClose: () => { Voice.stop(); this.next(); } }); Voice.say(tr(t.info)); }, 700);
         return;
       }
-      setTimeout(() => this.next(), t.type === 'ldiv' || t.type === 'col' ? 1100 : 900);
+      ((rid) => setTimeout(() => { if (rid === this.rid && this.active) this.next(); }, t.type === 'ldiv' || t.type === 'col' ? 1100 : 900))(this.rid);
     } else {
       const maxTries = this.widget.keypad ? 3 : 2;
       this.attempts++; this.mistakes++; this.combo = 0; this.updCombo(); Snd.bad(); if (el) FX.shake(el);
       this.res[this.idx] = false;
-      if (this.attempts === 1) { this.recordSkill(false); this.recordMistake(); }
+      if (this.attempts === 1) { this.recordSkill(false); this.recordMistake(); if (this.widget.showOrder) this.widget.showOrder(); if (this.widget.aid) this.widget.aid.show(); }
       if (this.attempts >= maxTries) {
         this.locked = true; this.revealed = true;
         $$('.field.bad, .choice.bad').forEach(f => f.classList.remove('bad'));
@@ -731,7 +744,9 @@ const Play = {
     const t = this.task; Snd.click();
     this.hintLvl = force ? Math.max(this.hintLvl, force) : this.hintLvl + 1;
     const generic = { order: HINTS.order, col: HINTS.col, ldiv: HINTS.ldiv, qr: HINTS.rem, cmp: HINTS.compare, time: HINTS.time, eq: HINTS.eqAdd };
-    const hint = tr(t.hint || generic[t.type] || L('Masalani diqqat bilan o‘qing: nima ma’lum va nimani topish kerak?', 'Прочитай задачу внимательно: что известно и что нужно найти?'));
+    const hint = tr(t.hint || (t.type === 'num' && this.widget.showOrder ? HINTS.order : null) || generic[t.type] || L('Masalani diqqat bilan o‘qing: nima ma’lum va nimani topish kerak?', 'Прочитай задачу внимательно: что известно и что нужно найти?'));
+    if (this.widget.showOrder) this.widget.showOrder();
+    if (this.widget.aid) this.widget.aid.show();
     if (this.hintLvl <= 1) { this.say('💡 ' + hint, 'think'); if (Fields.active) FX.pop(Fields.active); return; }
     this.hinted = true;
     let box = $('.card .hintbox'); if (!box) { box = h('div.hintbox'); $('.card').append(box); }

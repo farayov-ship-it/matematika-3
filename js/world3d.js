@@ -336,6 +336,14 @@ const World3D = (() => {
     if (Math.abs(trainTarget - tt) > .001 || !train.userData.placed) { trainTarget = tt; if (!train.userData.placed) { trainT = Math.max(0, tt - .08); train.userData.placed = true; } }
     focus(cur, true);
   }
+  /* bekatlar orasidagi sayohat: kamera poyezdni kuzatib boradi */
+  let chase = null; const _off = new (window.THREE ? THREE.Vector3 : Object)(22, 30, 36), _tmp = new (window.THREE ? THREE.Vector3 : Object)();
+  function travel(fromId, toId, cb) {
+    if (!curve || !POS[fromId] || !POS[toId]) { cb && cb(); return; }
+    trainT = stationT(fromId); trainTarget = stationT(toId); train.userData.placed = true; fly = null; placeTrain(trainT);
+    chase = { cb, toId, spd: Math.max(Math.abs(trainTarget - trainT) / 4.2, .025), t: 0 };
+    controls.enabled = false;
+  }
   function focus(id, smooth) {
     const [x, z] = POS[id]; const y = height(x, z);
     const target = new T.Vector3(x, y + 2, z + 6); const pos = new T.Vector3(x + 4, y + 50, z + 66);
@@ -349,8 +357,14 @@ const World3D = (() => {
     controls.update();
     /* poyezd */
     if (curve) {
-      const diff = trainTarget - trainT; if (Math.abs(diff) > .0005) { trainT += Math.sign(diff) * Math.min(Math.abs(diff), dt * .06); train.userData.wheels.forEach(w => w.rotation.x += dt * 8); }
+      const diff = trainTarget - trainT; const spd = chase ? chase.spd * Math.min(1, .25 + chase.t * 1.2) : .06;
+      if (Math.abs(diff) > .0005) { trainT += Math.sign(diff) * Math.min(Math.abs(diff), dt * spd); train.userData.wheels.forEach(w => w.rotation.x += dt * (chase ? 16 : 8)); }
       placeTrain(trainT);
+      if (chase) {
+        chase.t += dt; const lp = train.userData.loco.position;
+        controls.target.lerp(lp, Math.min(1, dt * 3)); _tmp.copy(lp).add(_off); camera.position.lerp(_tmp, Math.min(1, dt * 2.2));
+        if (Math.abs(trainTarget - trainT) <= .0006 || chase.t > 9) { const c = chase.cb, id = chase.toId; chase = null; controls.enabled = true; focus(id, true); setTimeout(() => c && c(), 1300); }
+      }
     }
     smoke = smoke.filter(s => { s.life -= dt; s.m.position.y += dt * 1.6; s.m.scale.multiplyScalar(1 + dt * .9); s.m.material.opacity = Math.max(0, s.life / 2) * .8; if (s.life <= 0) { scene.remove(s.m); return false; } return true; });
     clouds.forEach(c => { c.position.x += c.userData.v * dt; if (c.position.x > 110) c.position.x = -110; }); birdsTick(time);
@@ -373,5 +387,5 @@ const World3D = (() => {
   }
   function stop() { running = false; cancelAnimationFrame(raf); }
   function pause(v) { paused = !!v; }
-  return { mount, update, stop, pause, focus: id => focus(id, true), get ok() { return !!window.THREE; } };
+  return { mount, update, stop, pause, travel, focus: id => focus(id, true), get ok() { return !!window.THREE; } };
 })();

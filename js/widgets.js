@@ -62,14 +62,16 @@ W.num = (task, root) => {
   root.append(promptBox(task, task.expr ? 'compute' : null));
   const vis = makeVis(task.vis); if (vis) root.append(vis);
   const row = h('div.ansrow');
-  if (task.expr) row.append(h('span.expr.inl', prettyExpr(task.expr)), h('span.eqs', '='));
+  const oe = task.expr ? orderExprEl(task.expr) : null;
+  if (task.expr) row.append(oe || h('span.expr.inl', prettyExpr(task.expr)), h('span.eqs', '='));
   else row.append(h('span.anslbl', T('answer') + ':'));
   const f = Fields.make({ max: 9 });
   row.append(f);
   if (task.unit) row.append(h('span.unit', tr(task.unit)));
   root.append(row);
+  const aid = WP.enhance(task, root);
   return {
-    keypad: true,
+    keypad: true, aid, showOrder: oe ? oe.showOrder : null,
     check() { if (f.value === '') return null; const ok = +f.value === task.a; f.classList.add(ok ? 'good' : 'bad'); return ok; },
     reveal() { f.value = String(task.a); f.render(); f.classList.add('shown'); },
     answerText: () => fmt(task.a) + (task.unit ? ' ' + tr(task.unit) : ''),
@@ -158,7 +160,9 @@ W.qr = (task, root) => {
   row.append(h('div.lblf', f1, h('small', T('quotient'))), h('span.qrp', '(' + T('remainder')), h('div.lblf', f2), h('span.qrp', ')'));
   f1.onInput = () => { };
   root.append(row);
+  const aid = WP.enhance(task, root);
   return {
+    aid,
     keypad: true,
     check() { if (f1.value === '' || f2.value === '') { Fields.nextEmpty(); return null; } const ok1 = +f1.value === task.a[0], ok2 = +f2.value === task.a[1]; f1.classList.add(ok1 ? 'good' : 'bad'); f2.classList.add(ok2 ? 'good' : 'bad'); return ok1 && ok2; },
     reveal() { f1.value = String(task.a[0]); f2.value = String(task.a[1]); f1.render(); f2.render(); f1.classList.add('shown'); f2.classList.add('shown'); },
@@ -231,60 +235,90 @@ W.col = (task, root) => {
 
 /* long division (burchak usulida) — step by step */
 W.ldiv = (task, root) => {
+  /* Burchak usulida bo‘lish: bola har qadamda 4 amalni o‘zi bajaradi — bo‘l → ko‘paytir → ayir → tushir */
   root.append(promptBox(task, 'longDiv'));
   const X = String(task.x), d = task.y;
-  /* compute steps */
   const steps = []; let cur = 0, i = 0;
   while (i < X.length && cur * 10 + +X[i] < d && steps.length === 0 && i < X.length - 1) { cur = cur * 10 + +X[i]; i++; }
   for (; i < X.length; i++) {
     cur = cur * 10 + +X[i];
     const qd = Math.floor(cur / d); steps.push({ idx: i, part: cur, qd, prod: qd * d, rest: cur - qd * d }); cur = cur - qd * d;
   }
-  const q = steps.map(s => s.qd).join('');
+  const q = steps.map(st => st.qd).join('');
   const remainder = steps[steps.length - 1].rest;
-  const area = h('div.ldiv');
-  const left = h('div.ldl'); const right = h('div.ldr');
+  const area = h('div.ldiv'), left = h('div.ldl'), right = h('div.ldr');
   const dividend = h('div.ldnum', X.split('').map((c, k) => h('span.dg', { 'data-i': k }, c)));
   left.append(dividend);
-  const qrow = h('div.ldq');
-  right.append(h('div.ldd', String(d)), qrow);
-  area.append(left, right);
-  root.append(h('div.ldwrap', area));
-  const msg = h('div.tip', T('qDigit')); root.append(msg);
-  const stepNames = T('stepsLD').split('|'); const chips = h('div.ldsteps', stepNames.map((n, k) => h('span' + (k === 0 ? '.on' : ''), (k ? '→ ' : '') + n))); root.append(chips);
-  const markPart = st => { $$('.dg', dividend).forEach(sp => sp.classList.toggle('part', st && +sp.dataset.i <= st.idx && !sp.classList.contains('used'))); };
-  setTimeout(() => markPart(steps[0]), 0);
-  const cycle = () => { const sp = $$('span', chips); [1, 2, 3, 0].forEach((k, j) => setTimeout(() => sp.forEach((x, i) => x.classList.toggle('on', i === k)), 180 * (j + 1))); };
-  let s = 0; const qfields = [];
-  const mkField = () => { const f = Fields.make({ max: 1, cls: 'digit', focus: true }); qrow.append(f); qfields.push(f); return f; };
-  let curF = mkField();
-  const cw = 1; /* em per digit */
-  function digits(s) { return s.split('').map(c => h('span.dg', c)); }
-  function drawStep(st) {
-    const endCol = st.idx; const prs = String(st.prod);
-    const line = h('div.ldline', { style: { marginLeft: (endCol + 1 - prs.length) + 'em' } }, h('span.minus', '−'), digits(prs));
-    const ul = h('div.ldul', { style: { marginLeft: (endCol + 1 - Math.max(prs.length, String(st.part).length)) + 'em', width: Math.max(prs.length, String(st.part).length) + 'em' } });
-    left.append(line, ul);
-    const hasNext = st.idx + 1 < X.length;
-    const restS = hasNext ? (st.rest ? String(st.rest) : '') + X[st.idx + 1] : String(st.rest);
-    const endR = hasNext ? endCol + 1 : endCol;
-    left.append(h('div.ldline.rest', { style: { marginLeft: (endR + 1 - restS.length) + 'em' } }, digits(restS)));
+  const qrow = h('div.ldq'); right.append(h('div.ldd', String(d)), qrow);
+  area.append(left, right); root.append(h('div.ldwrap', area));
+  const stepNames = T('stepsLD').split('|');
+  const chips = h('div.ldsteps', stepNames.map((n, k) => h('span' + (k === 0 ? '.on' : ''), (k ? '→ ' : '') + n)));
+  const msg = h('div.tip.ldtip'); root.append(chips, msg);
+  const setPhase = (k, text) => { $$('span', chips).forEach((x, j) => x.classList.toggle('on', j === k)); msg.textContent = text; if (Play.mascotEl && Play.mascotEl.isConnected) Play.say(text, 'idle', true); msg.classList.remove('b-in'); void msg.offsetWidth; msg.classList.add('b-in'); };
+  const markPart = st => { $$('.dg', dividend).forEach(sp => sp.classList.toggle('part', !!st && +sp.dataset.i <= st.idx && !sp.classList.contains('used'))); };
+  const digits = str => str.split('').map(c => h('span.dg', c));
+  let s = 0, phase = 'q', curF = null, restLine = null;
+  const fmtT = (key, ...a) => T(key).replace(/\{(\d)\}/g, (_, k) => a[+k]);
+  const lineAt = (endCol, len, cls = '') => h('div.ldline' + cls, { style: { marginLeft: (endCol + 1 - len) + 'em' } });
+  function askQ() {
+    const st = steps[s]; phase = 'q'; markPart(st);
+    curF = Fields.make({ max: 1, cls: 'digit', focus: true }); qrow.append(curF); Fields.focus(curF);
+    setPhase(0, fmtT('ldQ', st.part, d));
   }
+  function askP() {
+    const st = steps[s]; phase = 'p'; const len = String(st.prod).length;
+    const line = lineAt(st.idx, len); line.append(h('span.minus', '−'));
+    curF = Fields.make({ max: len, cls: 'ldf', focus: true }); curF.style.setProperty('--n', len); line.append(curF); left.append(line); Fields.focus(curF);
+    setPhase(1, fmtT('ldP', st.qd, d));
+  }
+  function askR() {
+    const st = steps[s]; phase = 'r'; const len = Math.max(String(st.prod).length, String(st.part).length);
+    left.append(h('div.ldul', { style: { marginLeft: (st.idx + 1 - len) + 'em', width: len + 'em' } }));
+    const rl = String(st.rest).length; restLine = lineAt(st.idx, rl, '.rest');
+    curF = Fields.make({ max: rl, cls: 'ldf', focus: true }); curF.style.setProperty('--n', rl); restLine.append(curF); left.append(restLine); Fields.focus(curF);
+    setPhase(2, fmtT('ldR', st.part, st.prod));
+  }
+  function bringDown() {
+    const st = steps[s]; const nx = X[st.idx + 1];
+    setPhase(3, fmtT('ldB', nx));
+    const src = $(`.dg[data-i="${st.idx + 1}"]`, dividend); if (src) { src.classList.add('bring'); }
+    const v = (st.rest ? String(st.rest) : '') + nx;
+    const nl = lineAt(st.idx + 1, v.length, '.rest'); nl.append(...digits(v)); nl.lastChild.classList.add('dropin');
+    restLine.replaceWith(nl);
+  }
+  /* bo‘linma raqami 0 bo‘lsa: ko‘paytirish/ayirish shart emas, darhol tushiramiz */
+  function afterQ() {
+    const st = steps[s];
+    if (st.qd === 0 && s > 0) { $$('.dg', dividend).forEach(sp => { if (+sp.dataset.i <= st.idx) sp.classList.add('used'); }); s++; if (s >= steps.length) return finish(); const prevRest = left.querySelector('.ldline.rest:last-of-type'); restLine = prevRest || lineAt(st.idx, 1, '.rest'); askQ(); return 'step'; }
+    askP(); return 'step';
+  }
+  function finish() { setPhase(3, `${fmt(task.x)} : ${d} = ${fmt(+q)}` + (remainder ? ` (${T('remainder')} ${remainder})` : '')); $$('span', chips).forEach(x => x.classList.add('on')); markPart(null); return true; }
+  askQ();
   return {
     keypad: true, multi: true,
     check() {
-      if (curF.value === '') return null;
+      if (!curF || curF.value === '') return null;
       const st = steps[s];
-      if (+curF.value !== st.qd) { curF.classList.add('bad'); Play.stepWrong(curF); return 'step'; }
-      curF.classList.add('good'); curF.disabled = true; Snd.letter();
+      const want = phase === 'q' ? st.qd : phase === 'p' ? st.prod : st.rest;
+      if (+curF.value !== want) { curF.classList.add('bad'); Play.stepWrong(curF); return 'step'; }
+      curF.classList.add('good'); curF.disabled = true; Snd.letter(); Anim.burst(curF, 6, { dist: 40 });
+      if (phase === 'q') return afterQ();
+      if (phase === 'p') { askR(); return 'step'; }
+      /* phase r */
       $$('.dg', dividend).forEach(sp => { if (+sp.dataset.i <= st.idx) sp.classList.add('used'); });
-      drawStep(st); cycle();
-      s++; markPart(steps[s]);
-      if (s >= steps.length) { msg.textContent = `${fmt(task.x)} : ${d} = ${fmt(+q)}` + (remainder ? ` (${T('remainder')} ${remainder})` : ''); return true; }
-      curF = mkField(); return 'step';
+      if (st.idx + 1 < X.length) { bringDown(); s++; setTimeout(askQ, 650); return 'step'; }
+      s++; return finish();
     },
     reveal() {
-      while (s < steps.length) { curF.value = String(steps[s].qd); curF.render(); curF.classList.add('shown'); curF.disabled = true; drawStep(steps[s]); s++; if (s < steps.length) curF = mkField(); }
+      const show = (f, v) => { if (!f) return; f.value = String(v); f.render(); f.classList.remove('bad'); f.classList.add('shown'); f.disabled = true; };
+      let guard = 0;
+      while (s < steps.length && guard++ < 40) {
+        const st = steps[s];
+        if (phase === 'q') { show(curF, st.qd); if (st.qd === 0 && s > 0) { s++; if (s < steps.length) askQ(); continue; } askP(); }
+        if (phase === 'p') { show(curF, st.prod); askR(); }
+        if (phase === 'r') { show(curF, st.rest); if (st.idx + 1 < X.length) { bringDown(); s++; askQ(); } else s++; }
+      }
+      markPart(null); setPhase(3, `${fmt(task.x)} : ${d} = ${fmt(+q)}` + (remainder ? ` (${T('remainder')} ${remainder})` : ''));
     },
     answerText: () => fmt(+q),
   };

@@ -109,7 +109,7 @@ const Store = {
   data: null,
   load() {
     try { this.data = JSON.parse(localStorage.getItem(STORE_KEY)) || null; } catch (e) { this.data = null; }
-    if (!this.data) this.data = { profiles: [], current: null, settings: { sound: true, bgm: true, voice: true, lang: 'uz' } };
+    if (!this.data) this.data = { profiles: [], current: null, settings: { sound: true, bgm: true, voice: true, calm: false, lang: 'uz' } };
     return this.data;
   },
   save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); } catch (e) { } },
@@ -131,7 +131,7 @@ const Snd = {
   click() { this.tone(660, 0.05, 'triangle', 0.08); },
   key() { this.tone(520 + Math.random() * 80, 0.04, 'triangle', 0.06); },
   ok() { this.tone(660, 0.1, 'triangle'); this.tone(880, 0.12, 'triangle', 0.18, 0.09); this.tone(1320, 0.16, 'sine', 0.12, 0.18); },
-  bad() { this.tone(220, 0.18, 'sawtooth', 0.07, 0, 0.7); this.tone(180, 0.22, 'triangle', 0.08, 0.12, 0.8); },
+  bad() { this.tone(330, 0.12, 'sine', 0.08, 0, 0.85); this.tone(262, 0.16, 'sine', 0.07, 0.1, 0.9); },
   coin() { this.tone(988, 0.07, 'square', 0.06); this.tone(1319, 0.18, 'square', 0.06, 0.07); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, k) => this.tone(f, 0.16, 'triangle', 0.16, k * 0.11)); },
   boss() { this.tone(110, 0.3, 'sawtooth', 0.08, 0, 1.5); this.tone(90, 0.4, 'square', 0.05, 0.2, 0.6); },
@@ -150,7 +150,8 @@ const FX = {
   },
   confetti(n = 120, x = innerWidth / 2, y = innerHeight / 3) {
     this.ensure();
-    const cols = ['#ffbe0b', '#fb5607', '#ff006e', '#8338ec', '#3a86ff', '#06d6a0', '#1fb5c4'];
+    const cols = ['#F2A918', '#1FA5B4', '#1F3F8F', '#C8283A', '#2E9A3C', '#FFF8EC', '#B5653A'];
+    if (document.documentElement.classList.contains('calm')) n = Math.min(n, 30);
     for (let k = 0; k < n; k++) this.parts.push({ x, y, vx: (Math.random() - .5) * 14, vy: -Math.random() * 13 - 3, r: 4 + Math.random() * 6, c: pick(cols), a: Math.random() * 6, va: (Math.random() - .5) * .4, life: 120 + Math.random() * 60, star: Math.random() < .25 });
     if (!this.raf) this.loop();
   },
@@ -180,6 +181,18 @@ const FX = {
   },
   shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); },
   pop(el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); },
+  /* tangalar HUD hisoblagichiga uchib boradi (07 motion: coins fly to counter) */
+  coinsTo(fromEl, n = 6) {
+    const to = $('#coinCount'); if (!fromEl || !to) return;
+    const a = fromEl.getBoundingClientRect(), b = to.getBoundingClientRect();
+    n = document.documentElement.classList.contains('calm') ? 2 : Math.min(n, 8);
+    for (let k = 0; k < n; k++) {
+      const c = h('span.coin.flycoin', { style: { left: (a.left + a.width / 2 - 14) + 'px', top: (a.top + a.height / 2 - 14) + 'px' } });
+      document.body.append(c);
+      setTimeout(() => { c.style.transform = `translate(${b.left - a.left - a.width / 2 + 14 + (Math.random() - .5) * 10}px, ${b.top - a.top - a.height / 2 + 4}px) scale(.8)`; }, 30 + k * 70);
+      setTimeout(() => { c.remove(); if (k === n - 1) FX.pop(to.parentNode); }, 700 + k * 70);
+    }
+  },
 };
 
 function toast(html, ms = 2600) {
@@ -187,3 +200,20 @@ function toast(html, ms = 2600) {
   const t = h('div.toast', { html }); box.append(t);
   setTimeout(() => t.classList.add('out'), ms); setTimeout(() => t.remove(), ms + 500);
 }
+
+/* ---------- SVG ikonlar (bitta chiziq qalinligi, 24px to‘r) ---------- */
+const ICONS = {
+  back: '<path d="M15 5l-7 7 7 7"/>', gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  hint: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+  sound: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>', play: '<path d="M7 4.5v15l13-7.5z"/>',
+  album: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M11 8h6M11 12h6"/>',
+  games: '<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="16" cy="11" r=".8"/><circle cx="18" cy="14" r=".8"/>',
+  shop: '<path d="M4 8h16l-1.5 12h-13z"/><path d="M8.5 8a3.5 3.5 0 0 1 7 0"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>', retry: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>',
+  next: '<path d="M5 12h13M13 6l6 6-6 6"/>', parents: '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3 2.2-5 5-5s5 2 5 5M13.5 20c0-2.3 1.6-4 3.5-4s3.5 1.7 3.5 4"/>',
+  chest: '<rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 9a9 5 0 0 1 18 0M12 12v3"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+};
+const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const ic = (n, cls) => { const s = document.createElement('span'); s.style.display = 'contents'; s.innerHTML = icon(n, cls); return s.firstChild; };

@@ -146,6 +146,22 @@ const UI = {
   minutesShort: { uz: 'min', ru: 'мин' },
   allTasks: { uz: 'Barcha topshiriqlar', ru: 'Все задания' },
   lessonList: { uz: 'Darslar ro‘yxati', ru: 'Список уроков' },
+  continueBtn: { uz: 'Davom etish', ru: 'Продолжить' },
+  collection: { uz: 'Kolleksiya', ru: 'Коллекция' },
+  gamesBtn: { uz: 'O‘yinlar', ru: 'Игры' },
+  understood: { uz: 'Tushunarli', ru: 'Понятно' },
+  firstTry: { uz: 'birinchi urinishda', ru: 'с первой попытки' },
+  bossHelp: { uz: 'Yuraklar tugadi — lekin Bo‘tajon yordamga keldi! Davom etamiz.', ru: 'Сердечки закончились — но Ботажон пришёл на помощь! Продолжаем.' },
+  bossHelped: { uz: 'Sinov tugadi! Kubok uchun yana bir bor urinib ko‘ramiz.', ru: 'Испытание пройдено! За кубком попробуем ещё раз.' },
+  calmMode: { uz: 'Tinch rejim (kam animatsiya)', ru: 'Спокойный режим (меньше анимации)' },
+  gateQ: { uz: 'Kattalar uchun: hisoblang', ru: 'Для взрослых: вычислите' },
+  tryAgainStep: { uz: 'Yana bir urinib ko‘r — raqamni tuzat.', ru: 'Попробуй ещё — исправь цифру.' },
+  lookHere: { uz: 'Qarang', ru: 'Смотри' },
+  nextLesson: { uz: 'Keyingi dars', ru: 'Следующий урок' },
+  allDone: { uz: 'Hammasi tugadi!', ru: 'Всё пройдено!' },
+  postcards2: { uz: 'Otkritkalar', ru: 'Открытки' },
+  stepsLD: { uz: 'bo‘l|ko‘paytir|ayir|tushir', ru: 'раздели|умножь|вычти|снеси' },
+  placeNames: { uz: 'm|y|o|b', ru: 'т|с|д|е' },
 };
 
 /* Mascot phrases */

@@ -1,7 +1,7 @@
 /* Darslik mazmuni — II qism (II chorak). Matematika 3-sinf, 2026. */
 
 const CH6 = {
-  id: 'c6', part: 2, emoji: '🌾', color: '#8ac926', city: L('Zarafshon vodiysi', 'Зарафшанская долина'), title: L('Yig‘indi va ayirmani songa ko‘paytirish', 'Умножение суммы и разности на число'), range: L('1–5-darslar', 'Уроки 1–5'),
+  id: 'c6', part: 2, emoji: '🌾', color: '#C9842B', city: L('Zarafshon vodiysi', 'Зарафшанская долина'), title: L('Yig‘indi va ayirmani songa ko‘paytirish', 'Умножение суммы и разности на число'), range: L('1–5-darslar', 'Уроки 1–5'),
   intro: L('Fermer xo‘jaligiga xush kelibsiz! Bog‘lar, hayvonlar va hosil — hammasini qulay usulda hisoblaymiz.', 'Добро пожаловать на ферму! Сады, животные и урожай — всё посчитаем удобным способом.'),
   post: L('Zarafshon daryosi vodiysi qadimdan bog‘lari va hosildor dalalari bilan mashhur. Navoiy viloyatidagi Sarmishsoyda minglab yillik qoyatosh rasmlari saqlangan.', 'Долина реки Зарафшан издавна славится садами и плодородными полями. В Сармишсае (Навоийская область) сохранились наскальные рисунки возрастом в тысячи лет.'),
   lessons: [
@@ -62,11 +62,11 @@ const CH6 = {
       CI(2, { word: 'SH-A-X-T-A', mode: 'given', seq: [408, 336, 296, 180, 336], items: [['A', '(40 + 8) · 7'], ['X', '(80 − 6) · 4'], ['T', '(30 + 6) · 5'], ['SH', '(70 − 2) · 6']], q: L('Yer ostidan qazilma olinadigan joy nomini toping. Tartib: 408, 336, 296, 180, 336.', 'Как называется место подземной добычи? Порядок: 408, 336, 296, 180, 336.'), info: L('Shaxta — yer ostidan ko‘mir, ruda kabi foydali qazilmalar olinadigan joy.', 'Шахта — место, где под землёй добывают уголь, руду и другие ископаемые.') }),
     ]),
   ],
-  boss: { monster: '🐗', title: L('Zarafshon sinovi', 'Испытание Зарафшана'), name: L('Yovvoyi to‘ng‘iz', 'Дикий кабан'), hearts: 5, count: 10, skills: ['mulsum', 'muldiff', 'mulround', 'divround', 'order', 'eq', 'word'] },
+  boss: { monster: '🐻', title: L('Zarafshon sinovi', 'Испытание Зарафшана'), name: L('Ayiq polvon', 'Медведь-богатырь'), hearts: 5, count: 10, skills: ['mulsum', 'muldiff', 'mulround', 'divround', 'order', 'eq', 'word'] },
 };
 
 const CH7 = {
-  id: 'c7', part: 2, emoji: '🦌', color: '#fb5607', city: L('Zomin', 'Зомин'), title: L('Ko‘p xonali sonlarni ko‘paytirish', 'Умножение многозначных чисел'), range: L('6–16-darslar', 'Уроки 6–16'),
+  id: 'c7', part: 2, emoji: '🦌', color: '#2F6E4E', city: L('Zomin', 'Зомин'), title: L('Ko‘p xonali sonlarni ko‘paytirish', 'Умножение многозначных чисел'), range: L('6–16-darslar', 'Уроки 6–16'),
   intro: L('Zomin tog‘lari va hayvonot bog‘i! Ikki va uch xonali sonlarni bir xonali songa ko‘paytiramiz — ustun ko‘rinishida ham.', 'Горы Зомина и зоопарк! Умножаем двузначные и трёхзначные числа на однозначные — и в столбик тоже.'),
   post: L('Zomin milliy bog‘ida archazorlar o‘sadi. O‘zbekiston qo‘riqxonalarida jayron, Buxoro bug‘usi, oq tirnoqli ayiq kabi noyob hayvonlar qo‘riqlanadi.', 'В национальном парке Зомин растут арчовые леса. В заповедниках Узбекистана охраняют джейрана, бухарского оленя, белокоготного медведя и других редких животных.'),
   lessons: [
@@ -173,7 +173,7 @@ const CH7 = {
 };
 
 const CH8 = {
-  id: 'c8', part: 2, emoji: '📚', color: '#8338ec', city: L('Termiz', 'Термез'), title: L('Yig‘indini songa bo‘lish', 'Деление суммы на число'), range: L('17–21-darslar', 'Уроки 17–21'),
+  id: 'c8', part: 2, emoji: '📚', color: '#D07A3E', city: L('Termiz', 'Термез'), title: L('Yig‘indini songa bo‘lish', 'Деление суммы на число'), range: L('17–21-darslar', 'Уроки 17–21'),
   intro: L('Qadimiy Termizda olimlar, o‘qituvchilar va shifokorlar bilan bo‘lishni o‘rganamiz.', 'В древнем Термезе вместе с учёными, учителями и врачами учимся делить.'),
   post: L('Termiz — O‘zbekistonning eng janubiy shahri. U Amudaryo bo‘yida joylashgan va 2 500 yildan ortiq tarixga ega.', 'Термез — самый южный город Узбекистана. Он стоит на Амударье, и его истории более 2 500 лет.'),
   lessons: [
@@ -235,7 +235,7 @@ const CH8 = {
 };
 
 const CH9 = {
-  id: 'c9', part: 2, emoji: '⚽', color: '#ef476f', city: L('Namangan', 'Наманган'), title: L('Qoldiqli bo‘lish', 'Деление с остатком'), range: L('22–24-darslar', 'Уроки 22–24'),
+  id: 'c9', part: 2, emoji: '⚽', color: '#7A8F3A', city: L('Namangan', 'Наманган'), title: L('Qoldiqli bo‘lish', 'Деление с остатком'), range: L('22–24-darslar', 'Уроки 22–24'),
   intro: L('Gullar shahri Namanganda sport musobaqalari! Jamoalarga bo‘lamiz — ba’zan kimdir ortib qoladi. Bu qoldiq!', 'В городе цветов Намангане спортивные соревнования! Делим на команды — иногда кто-то остаётся. Это остаток!'),
   post: L('Namangan — “gullar shahri”. Bu yerda har yili gullar festivali o‘tkaziladi va minglab lola hamda atirgullardan naqshlar yasaladi.', 'Наманган — «город цветов». Здесь каждый год проходит фестиваль цветов, и из тысяч тюльпанов и роз выкладывают узоры.'),
   lessons: [
@@ -279,7 +279,7 @@ const CH9 = {
 };
 
 const CH10 = {
-  id: 'c10', part: 2, emoji: '🏰', color: '#b5179e', city: L('Xiva', 'Хива'), title: L('Burchak usulida bo‘lish', 'Деление уголком'), range: L('25–35-darslar', 'Уроки 25–35'),
+  id: 'c10', part: 2, emoji: '🏰', color: '#2E7FA0', city: L('Xiva', 'Хива'), title: L('Burchak usulida bo‘lish', 'Деление уголком'), range: L('25–35-darslar', 'Уроки 25–35'),
   intro: L('Al-Xorazmiy vatani — Xorazm! Hunarmandlar shahri Xivada eng muhim usul — burchak usulida bo‘lishni o‘rganamiz.', 'Родина аль-Хорезми — Хорезм! В городе мастеров Хиве осваиваем главный способ — деление уголком.'),
   post: L('Xivadagi Ichan qal’a — ochiq osmon ostidagi muzey-shahar. Xorazmda buyuk olim Muhammad al-Xorazmiy tug‘ilgan: “algoritm” so‘zi uning nomidan kelib chiqqan.', 'Ичан-Кала в Хиве — город-музей под открытым небом. В Хорезме родился великий учёный Мухаммад аль-Хорезми: от его имени произошло слово «алгоритм».'),
   lessons: [

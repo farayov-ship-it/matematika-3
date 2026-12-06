@@ -54,3 +54,11 @@ Hech narsa o‘rnatish shart emas — `index.html` ni brauzerda oching yoki ista
 # 🚂 Математическое путешествие — квест для 3 класса
 
 Игра по учебнику «Математика. 3 класс» (И. В. Репьёва, 2026). Ребёнок вместе с верблюжонком **Ботажоном** едет на поезде «Афросиаб» по Узбекистану: каждая станция — раздел учебника, каждый этап — урок. 72 урока с заданиями из учебника, 40 «тайных слов», 10 боссов (4 — контрольные работы), счёт в столбик, деление уголком, деление с остатком, деньги, время, мини-игры, магазин, альбом, награды и панель для родителей и учителя. Язык переключается кнопкой **RU / UZ**.
+
+## v3 — "Oltin Yo‘l" dizayni (10 dizaynerli jamoa konsepsiyasi)
+10 ta turli soha dizayneri (badiiy rahbar, o‘yin UX, bola UX, UI, 3D muhit, personaj, harakat, o‘zbek madaniyati, ta’lim, unumdorlik/qulaylik) 2 bosqichda tanqid va munozara qilib, bitta konsepsiyaga kelishdi: `docs/design/FINAL_CONCEPT.md`.
+- Sirlangan sopol plitkalar: 3px siyoh kontur, ganch/qog‘oz yuzalar; har rangning bitta ma’nosi (feruza — harakat, za’faron — mukofot, yashil+✓ — to‘g‘ri, amber+↻ — yana urin, anor — boss).
+- 3×4 klaviatura (planshetda o‘ngda, telefonda pastda), ✔ bo‘sh maydonda o‘chiq; xato raqam o‘chmaydi, 3 bosqichli yordam, 3-xatodan keyin "Tushunarli" va o‘xshash misol dars oxirida.
+- Xarita: bitta "Davom etish" tugmasi, 3 ta o‘yin tugmasi, darslar yo‘li (node path), qulflangan = sirlanmagan loy.
+- Chibi Bo‘tajon (toon + kontur), mimika rasmlari; 11 boss — har biri o‘z silueti (Ayiq polvon, Ziravor sehrgari va h.k.), "yengilgan boss tuzaladi", nazorat ishida "o‘yin tugadi" yo‘q.
+- Tinch rejim (kam animatsiya), ota-ona paneli matematik savol ortida.

@@ -27,7 +27,7 @@ const cm = L('cm', 'см'), mm = L('mm', 'мм'), dm = L('dm', 'дм'), mtr = L(
 
 /* ================= I QISM ================= */
 const CH1 = {
-  id: 'c1', part: 1, emoji: '🏙️', color: '#1fb5c4', city: L('Toshkent', 'Ташкент'), title: L('Takrorlash', 'Повторение'), range: L('1–5-darslar', 'Уроки 1–5'),
+  id: 'c1', part: 1, emoji: '🏙️', color: '#1FA5B4', city: L('Toshkent', 'Ташкент'), title: L('Takrorlash', 'Повторение'), range: L('1–5-darslar', 'Уроки 1–5'),
   intro: L('Sayohat poytaxtimiz Toshkentdan boshlanadi! Avval 2-sinfda o‘rganganlarimizni eslaymiz.', 'Путешествие начинается в столице — Ташкенте! Сначала вспомним то, что учили во 2 классе.'),
   post: L('Toshkent — O‘zbekiston poytaxti. Uning qadimiy nomlari — Choch, Shosh va Binkent. Toshkent metrosida 43 ta bekat bor, teleminoraning balandligi esa 375 metr.', 'Ташкент — столица Узбекистана. Его древние названия — Чоч, Шаш и Бинкент. В ташкентском метро 43 станции, а высота телебашни — 375 метров.'),
   lessons: [
@@ -90,7 +90,7 @@ const CH1 = {
 };
 
 const CH2 = {
-  id: 'c2', part: 1, emoji: '🕌', color: '#3a86ff', city: L('Buxoro', 'Бухара'), title: L('Ko‘p xonali sonlar', 'Многозначные числа'), range: L('6–13-darslar', 'Уроки 6–13'),
+  id: 'c2', part: 1, emoji: '🏛️', color: '#B5653A', city: L('Buxoro', 'Бухара'), title: L('Ko‘p xonali sonlar', 'Многозначные числа'), range: L('6–13-darslar', 'Уроки 6–13'),
   intro: L('Buxoroda minglab g‘ishtlardan qurilgan obidalar bor. Bu yerda katta — ko‘p xonali sonlar bilan tanishamiz!', 'В Бухаре памятники построены из тысяч кирпичей. Здесь познакомимся с большими — многозначными числами!'),
   post: L('Buxoroda 140 dan ortiq tarixiy obida bor. Kalon masjidining katta hovlisi 208 ta g‘isht ustun bilan o‘ralgan.', 'В Бухаре более 140 исторических памятников. Большой двор мечети Калян окружён 208 кирпичными колоннами.'),
   lessons: [
@@ -188,7 +188,7 @@ const CH2 = {
 };
 
 const CH3 = {
-  id: 'c3', part: 1, emoji: '🏺', color: '#ff006e', city: L('Farg‘ona vodiysi', 'Ферганская долина'), title: L('Ko‘p xonali sonlarni qo‘shish va ayirish', 'Сложение и вычитание многозначных чисел'), range: L('14–25-darslar', 'Уроки 14–25'),
+  id: 'c3', part: 1, emoji: '🏺', color: '#3E9E52', city: L('Farg‘ona vodiysi', 'Ферганская долина'), title: L('Ko‘p xonali sonlarni qo‘shish va ayirish', 'Сложение и вычитание многозначных чисел'), range: L('14–25-darslar', 'Уроки 14–25'),
   intro: L('Marg‘ilon atlasi, Rishton kulollari, Chust do‘ppilari! Hunarmandlar bilan katta sonlarni qo‘shamiz va ayiramiz.', 'Маргиланский атлас, риштанская керамика, чустские тюбетейки! Вместе с мастерами складываем и вычитаем большие числа.'),
   post: L('Farg‘ona vodiysi hunarmandlari mashhur: Marg‘ilon — atlas va shoyi, Rishton — sopol idishlar, Chust — pichoq va do‘ppilar. Qamchiq dovonidan ish kunlari o‘rtacha 22 300 ta avtomobil o‘tadi.', 'Ферганская долина славится мастерами: Маргилан — атлас и шёлк, Риштан — керамика, Чуст — ножи и тюбетейки. Через перевал Камчик в будни проезжает в среднем 22 300 машин.'),
   lessons: [
@@ -305,7 +305,7 @@ const CH3 = {
 };
 
 const CH4 = {
-  id: 'c4', part: 1, emoji: '🛍️', color: '#ffbe0b', city: L('Samarqand', 'Самарканд'), title: L('Sonlarni 10, 100, 1000 ga ko‘paytirish va bo‘lish', 'Умножение и деление на 10, 100, 1000'), range: L('26–32-darslar', 'Уроки 26–32'),
+  id: 'c4', part: 1, emoji: '🛍️', color: '#1F3F8F', city: L('Samarqand', 'Самарканд'), title: L('Sonlarni 10, 100, 1000 ga ko‘paytirish va bo‘lish', 'Умножение и деление на 10, 100, 1000'), range: L('26–32-darslar', 'Уроки 26–32'),
   intro: L('Samarqand bozori — pul, kupyura va narxlar olami! 10, 100, 1000 ga ko‘paytirish va bo‘lishni o‘rganamiz.', 'Самаркандский базар — мир денег, купюр и цен! Учимся умножать и делить на 10, 100, 1000.'),
   post: L('Samarqanddagi Registon maydoni — dunyoga mashhur uchta madrasadan iborat ansambl. Samarqand asrlar davomida Buyuk ipak yo‘lidagi yirik savdo shahri bo‘lgan.', 'Площадь Регистан в Самарканде — ансамбль из трёх всемирно известных медресе. Веками Самарканд был крупным торговым городом на Великом шёлковом пути.'),
   lessons: [
@@ -379,11 +379,11 @@ const CH4 = {
       EQ(11, '1 045 − □ = 4 · 7 + 288', 729), EQ(11, '125 + □ = 2 007 − 63 : 7', 1873),
     ]),
   ],
-  boss: { monster: '🧞', title: L('Samarqand sinovi', 'Испытание Самарканда'), name: L('Bozor jini', 'Базарный джинн'), hearts: 5, count: 10, skills: ['mul10', 'div10', 'assoc', 'money', 'addbig', 'subbig', 'eq'] },
+  boss: { monster: '🌶️', title: L('Samarqand sinovi', 'Испытание Самарканда'), name: L('Ziravor sehrgari', 'Пряный чародей'), hearts: 5, count: 10, skills: ['mul10', 'div10', 'assoc', 'money', 'addbig', 'subbig', 'eq'] },
 };
 
 const CH5 = {
-  id: 'c5', part: 1, emoji: '⛰️', color: '#06d6a0', city: L('Chimyon tog‘lari', 'Горы Чимган'), title: L('Yaxlit sonlarni ko‘paytirish va bo‘lish', 'Умножение и деление круглых чисел'), range: L('33–45-darslar', 'Уроки 33–45'),
+  id: 'c5', part: 1, emoji: '⛰️', color: '#4F7FB8', city: L('Chimyon tog‘lari', 'Горы Чимган'), title: L('Yaxlit sonlarni ko‘paytirish va bo‘lish', 'Умножение и деление круглых чисел'), range: L('33–45-darslar', 'Уроки 33–45'),
   intro: L('Tog‘larga chiqamiz! Ekskursiya, sport va do‘konlarda yaxlit sonlarni ko‘paytirib, bo‘lamiz.', 'Поднимаемся в горы! На экскурсиях, в спорте и в магазинах умножаем и делим круглые числа.'),
   post: L('Katta Chimyon cho‘qqisining balandligi 3 309 m. O‘zbekistonning eng baland tog‘laridan biri — Adelung (4 301 m). Hazrati Sulton cho‘qqisi esa 4 643 m!', 'Высота Большого Чимгана — 3 309 м. Одна из высочайших гор Узбекистана — пик Аделунга (4 301 м), а пик Хазрати Султан — 4 643 м!'),
   lessons: [

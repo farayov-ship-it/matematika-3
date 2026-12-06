@@ -14,24 +14,29 @@ const Fields = {
     if (!this.active || opts.focus) this.focus(f);
     return f;
   },
-  focus(f) { if (!f || f.disabled) return; this.list.forEach(x => x.classList.remove('active')); this.active = f; f.classList.add('active'); },
+  focus(f) { if (!f || f.disabled) return; this.list.forEach(x => x.classList.remove('active')); this.active = f; f.classList.add('active'); if (f.onFocus) f.onFocus(f); if (window.innerWidth <= 980 && f.isConnected) setTimeout(() => f.scrollIntoView({ block: 'center', behavior: 'smooth' }), 30); if (window.Keypad && Keypad.sync) Keypad.sync(); },
   key(k) {
     const f = this.active; if (!f || f.disabled) return;
     if (k === 'back') f.value = f.value.slice(0, -1);
-    else if (/^\d$/.test(k)) { if (f.max === 1) f.value = k; else { if (f.value.length >= f.max) return; f.value = (f.value === '0' ? '' : f.value) + k; } }
+    else if (/^\d$/.test(k)) { if (f.classList.contains('bad')) f.value = ''; if (f.max === 1) f.value = k; else { if (f.value.length >= f.max) return; f.value = (f.value === '0' ? '' : f.value) + k; } }
     f.classList.remove('bad', 'good'); f.render(); Snd.key();
     if (f.onInput) f.onInput(f);
+    Keypad.sync();
   },
   nextEmpty() { const i = this.list.indexOf(this.active); for (let k = 1; k <= this.list.length; k++) { const f = this.list[(i + k) % this.list.length]; if (!f.disabled && f.value === '') { this.focus(f); return true; } } return false; },
 };
 
+/* 3×4 telefon tartibi: 1-2-3 tepada; ✔ maydon bo‘sh bo‘lsa o‘chiq */
 function Keypad(onOk) {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'ok'];
-  const pad = h('div.keypad', keys.map(k => h('button.key' + (k === 'ok' ? '.okk' : k === 'back' ? '.bk' : ''), {
-    onpointerdown: e => { e.preventDefault(); if (k === 'ok') onOk(); else Fields.key(k); FX.pop(e.currentTarget); }
+  const pad = h('div.keypad', { role: 'group' }, keys.map(k => h('button.key' + (k === 'ok' ? '.okk' : k === 'back' ? '.bk' : ''), {
+    'aria-label': k === 'back' ? '⌫' : k === 'ok' ? '✔' : k,
+    onpointerdown: e => { e.preventDefault(); const b = e.currentTarget; b.classList.add('pressed'); setTimeout(() => b.classList.remove('pressed'), 90); if (k === 'ok') { if (b.classList.contains('dis')) { Snd.click(); if (Fields.active) FX.pop(Fields.active); return; } onOk(); } else Fields.key(k); }
   }, k === 'back' ? '⌫' : k === 'ok' ? '✔' : k)));
+  Keypad.el = pad;
   return pad;
 }
+Keypad.sync = () => { const ok = Keypad.el && $('.okk', Keypad.el); if (!ok) return; const any = Fields.list.some(f => !f.disabled && f.value !== '' && !f.classList.contains('bad')); ok.classList.toggle('dis', !any); };
 document.addEventListener('keydown', e => {
   if (!Play.active) return;
   if (/^\d$/.test(e.key)) Fields.key(e.key);
@@ -136,7 +141,7 @@ W.order = (task, root) => {
         line.append(lt ? h('span.otile.let', lt, h('small', fmt(n))) : h('span.otile', fmt(n))); step++;
         if (step === sorted.length) { if (task.info) setTimeout(() => Play.say('💡 ' + tr(task.info), 'happy'), 950); Play.submit(true, line); }
       }
-      else { Play.stepWrong(b); }
+      else { b.classList.add('bad'); setTimeout(() => b.classList.remove('bad'), 400); Play.stepWrong(b); }
     }
   }, fmt(n))));
   root.append(line, box);
@@ -197,6 +202,7 @@ W.col = (task, root) => {
   const n = Math.max(xs.length, ys.length, rs.length), width = n + 1;
   const grid = h('div.colgrid', { style: { gridTemplateColumns: `repeat(${width}, var(--cw))` } });
   const right = (s, k) => { const p = width - s.length; return k >= p ? s[k - p] : ''; };
+  const pn = T('placeNames').split('|'); for (let k = 0; k < width; k++) { const fromR = width - 1 - k; grid.append(h('div.colhdr', k >= 1 && fromR < 4 ? pn[3 - fromR] : '')); }
   for (let k = 0; k < width; k++) { if (k >= 1 && k < width - 1) grid.append(Fields.make({ max: 1, small: true, cls: 'carry', ph: '' })); else grid.append(h('div.cc')); }
   for (let k = 0; k < width; k++) grid.append(h('div.cc', right(xs, k)));
   for (let k = 0; k < width; k++) grid.append(h('div.cc', k === 0 ? (task.op === '·' ? '×' : task.op) : right(ys, k)));
@@ -204,8 +210,9 @@ W.col = (task, root) => {
   const res = [];
   grid.append(h('div.cc'));
   for (let k = 1; k < width; k++) { const f = Fields.make({ max: 1, cls: 'digit', ph: '' }); res.push(f); grid.append(f); }
-  res.forEach((f, i) => f.onInput = () => { if (f.value !== '' && i > 0) Fields.focus(res[i - 1]); });
-  Fields.focus(res[res.length - 1]);
+  const beam = h('div.colbeam'); grid.append(beam);
+  res.forEach((f, i) => { f.onInput = () => { if (f.value !== '' && i > 0) Fields.focus(res[i - 1]); }; f.onFocus = () => { beam.style.left = f.offsetLeft + 'px'; beam.style.display = f.offsetLeft ? '' : 'none'; }; });
+  Fields.focus(res[res.length - 1]); requestAnimationFrame(() => { const a = Fields.active; if (a && a.onFocus) a.onFocus(a); });
   root.append(h('div.colwrap', grid), h('div.tip', T('carryTip')));
   const value = () => res.map(f => f.value || '').join('');
   return {
@@ -244,6 +251,10 @@ W.ldiv = (task, root) => {
   area.append(left, right);
   root.append(h('div.ldwrap', area));
   const msg = h('div.tip', T('qDigit')); root.append(msg);
+  const stepNames = T('stepsLD').split('|'); const chips = h('div.ldsteps', stepNames.map((n, k) => h('span' + (k === 0 ? '.on' : ''), (k ? '→ ' : '') + n))); root.append(chips);
+  const markPart = st => { $$('.dg', dividend).forEach(sp => sp.classList.toggle('part', st && +sp.dataset.i <= st.idx && !sp.classList.contains('used'))); };
+  setTimeout(() => markPart(steps[0]), 0);
+  const cycle = () => { const sp = $$('span', chips); [1, 2, 3, 0].forEach((k, j) => setTimeout(() => sp.forEach((x, i) => x.classList.toggle('on', i === k)), 180 * (j + 1))); };
   let s = 0; const qfields = [];
   const mkField = () => { const f = Fields.make({ max: 1, cls: 'digit', focus: true }); qrow.append(f); qfields.push(f); return f; };
   let curF = mkField();
@@ -264,11 +275,11 @@ W.ldiv = (task, root) => {
     check() {
       if (curF.value === '') return null;
       const st = steps[s];
-      if (+curF.value !== st.qd) { curF.classList.add('bad'); Play.stepWrong(curF); curF.value = ''; setTimeout(() => { curF.classList.remove('bad'); curF.render(); }, 600); return 'step'; }
+      if (+curF.value !== st.qd) { curF.classList.add('bad'); Play.stepWrong(curF); return 'step'; }
       curF.classList.add('good'); curF.disabled = true; Snd.letter();
       $$('.dg', dividend).forEach(sp => { if (+sp.dataset.i <= st.idx) sp.classList.add('used'); });
-      drawStep(st);
-      s++;
+      drawStep(st); cycle();
+      s++; markPart(steps[s]);
       if (s >= steps.length) { msg.textContent = `${fmt(task.x)} : ${d} = ${fmt(+q)}` + (remainder ? ` (${T('remainder')} ${remainder})` : ''); return true; }
       curF = mkField(); return 'step';
     },
@@ -288,7 +299,8 @@ W.cipher = (task, root) => {
   if (task.expr) root.append(h('div.expr.big', prettyExpr(task.expr)));
   const slots = h('div.wordslots');
   const word = task.letters; // array of letters in final order
-  const slotEls = word.map(l => { const s = h('div.slot', ''); slots.append(s); return s; });
+  const valAt = p => { const it = task.items.find(x => (x.pos || []).includes(p)); return it ? fmt(it.v) : ''; };
+  const slotEls = word.map((l, p) => { const s = h('div.slot', task.mode === 'given' ? null : null); slots.append(s); return s; });
   root.append(slots);
   const list = h('div.cipherlist');
   const rows = [];
@@ -307,7 +319,7 @@ W.cipher = (task, root) => {
     check() {
       const r = rows.find(x => x.f === Fields.active) || rows.find(x => !x.f.disabled && x.f.value !== '');
       if (!r || r.f.value === '') { Fields.nextEmpty(); return null; }
-      if (+r.f.value !== r.it.v) { r.f.classList.add('bad'); Play.stepWrong(r.f); setTimeout(() => { r.f.value = ''; r.f.classList.remove('bad'); r.f.render(); }, 700); return 'step'; }
+      if (+r.f.value !== r.it.v) { r.f.classList.add('bad'); Play.stepWrong(r.f); return 'step'; }
       r.f.classList.add('good'); r.f.disabled = true; r.row.classList.add('done'); solved++;
       Snd.letter();
       (r.it.pos || []).forEach(p => { slotEls[p].textContent = word[p]; slotEls[p].classList.add('open'); FX.pop(slotEls[p]); });

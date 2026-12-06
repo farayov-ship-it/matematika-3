@@ -96,7 +96,8 @@ function screen(cls, ...kids) {
   Play.active = false;
   Voice.stop();
   document.body.className = '';
-  if (!cls.startsWith('map3d') && window.World3D && World3D.ok) World3D.stop();
+  document.body.style.removeProperty('--sc');
+  if (!cls.startsWith('map3d') && (typeof World3D !== 'undefined') && World3D.ok) World3D.stop();
   $$('.sheet, .sheetbg').forEach(x => x.remove());
   const s = h('div.screen.' + cls, ...kids);
   app().innerHTML = ''; app().append(s); app().scrollTop = 0; window.scrollTo(0, 0);
@@ -107,12 +108,13 @@ function mountStage(root) {
   const ms = $('.mstage', root); if (!ms) return;
   let ok = false;
   try { ok = window.THREE && Stage3D.mount(ms, ms.dataset.mode || 'solo', ms.dataset.monster); } catch (e) { console.warn(e); }
-  if (!ok) ms.append(h('div.fallback', '🐫'));
+  if (!ok) ms.append(h('div.fallback', h('img.mimg', { src: spriteOf('idle'), alt: '' })));
 }
-/* Bo‘tajon gapiradi: pufakcha + 3D harakat + ovoz */
+const spriteOf = m => ((typeof Stage3D !== 'undefined') ? Stage3D.sprite(m) : '');
+function applyCalm() { document.documentElement.classList.toggle('calm', !!Store.data.settings.calm); }
+/* Bo‘tajon gapiradi: pufakcha + mimika rasmi + ovoz */
 function speak(text, mood, opts = {}) {
-  $$('.mascot .bubble').forEach(b => { if (!b.closest('.sheet') || opts.sheet) b.textContent = text; });
-  $$('.mascot').forEach(m => { m.classList.remove('happy', 'sad'); if (mood) m.classList.add(mood); });
+  $$('.mascot').forEach(m => { if (m.closest('.sheet') && !opts.sheet) return; const b = $('.bubble', m); if (b) b.textContent = text; const im = $('img.mimg', m); if (im) im.src = spriteOf(mood === 'sad' ? 'think' : mood || 'idle'); m.classList.remove('happy', 'sad'); if (mood) { void m.offsetWidth; m.classList.add(mood); } });
   if (window.THREE) { Stage3D.setMood(mood || 'idle'); }
   const dur = opts.silent ? 0 : Voice.say(opts.voice || text, opts.extra);
   if (window.THREE && dur) Stage3D.talk(dur);
@@ -124,28 +126,30 @@ function modal(content, opts = {}) {
   function close() { bg.classList.add('out'); setTimeout(() => bg.remove(), 250); if (opts.onClose) opts.onClose(); }
   box.close = close; return box;
 }
+const icBtn = (name, onclick, title, cls = '') => h('button.btn.round' + cls, { onclick: () => { Snd.click(); onclick(); }, title, 'aria-label': title, html: icon(name) });
+const coinChip = p => h('div.chip', h('span.coin'), h('b#coinCount', fmt(p.coins)));
 function topbar(p, title, backFn) {
   const r = rankOf(p.xp);
   return h('div.topbar',
-    backFn ? h('button.btn.round.backbtn', { onclick: () => { Snd.click(); backFn(); }, title: T('back') }, '⬅') : null,
+    icBtn('back', backFn || (() => Screens.map()), T('back')),
     h('div.tb-player', { html: avatarHTML(p) + `<div><b>${esc(p.name)}</b><small>${tr(r.name)}</small></div>`, onclick: () => Screens.profileCard() }),
     title ? h('div.tb-title', title) : h('div.tb-title'),
-    h('div.pill.coins', { title: T('coins') }, '🪙 ', h('b#coinCount', fmt(p.coins))),
-    h('div.pill.stars', '⭐ ', h('b', String(Object.values(p.lessons).reduce((s, x) => s + (x.stars || 0), 0)))),
-    h('button.btn.round', { onclick: () => { Snd.click(); Screens.settings(); }, title: T('settings') }, '⚙️'),
-    h('button.btn.round.lang', { onclick: () => { setLang(I18N.lang === 'uz' ? 'ru' : 'uz'); Screens.refresh(); } }, I18N.lang === 'uz' ? 'RU' : 'UZ'),
+    coinChip(p),
+    icBtn('gear', () => Screens.settings(), T('settings')),
   );
 }
 function setLang(l) { I18N.lang = l; Store.data.settings.lang = l; document.documentElement.lang = l; save(); }
-
-function bottomNav(active) {
-  const items = [['map', '🗺️', 'map', () => Screens.map()], ['games', '🎮', 'games', () => Screens.arcade()], ['shop', '🛍️', 'shop', () => Screens.shop()], ['album', '📒', 'album', () => Screens.album()], ['badges', '🏅', 'badges', () => Screens.badges()], ['parents', '👨‍👩‍👧', 'parents', () => Screens.parentsGate()]];
-  return h('nav.bottomnav', items.map(([id, e, key, fn]) => h('button.nav' + (active === id ? '.on' : ''), { onclick: () => { Snd.click(); fn(); } }, h('span.ne', e), h('span.nt', T(key)))));
-}
+function bottomNav() { return null; }
 function mascot(text, mood = '', opts = {}) {
-  if (opts.flat) return h('div.mascot' + (mood ? '.' + mood : ''), h('div.mface', '🐫'), h('div.bubble', text));
-  return h('div.mascot' + (mood ? '.' + mood : ''), h('div.mstage', { 'data-mode': opts.mode || 'solo', 'data-monster': opts.monster || '' }), h('div.bubble', text));
+  if (opts.live) return h('div.mascot' + (mood ? '.' + mood : ''), h('div.mstage', { 'data-mode': opts.mode || 'solo', 'data-monster': opts.monster || '' }), h('div.bubble', text));
+  return h('div.mascot' + (mood ? '.' + mood : '') + (opts.sm ? '.sm' : ''), h('img.mimg', { src: spriteOf(mood === 'sad' ? 'think' : mood || 'idle'), alt: T('mascotName') }), h('div.bubble', text));
 }
+/* keyingi o‘ynaladigan dars (xaritadagi bitta katta tugma uchun) */
+function nextLevel(p) {
+  for (const l of LEVELS) { if (!isUnlocked(p, l)) continue; const st = p.lessons[l.key]; if (!st || !st.done) return l; }
+  return null;
+}
+function playLevel(l) { if (!l) return; if (l.isBoss) bossIntro(l); else startLesson(l); }
 
 /* ================= screens ================= */
 const Screens = {
@@ -156,10 +160,10 @@ const Screens = {
   profiles() {
     this.current = this.profiles;
     const d = Store.data;
-    const s = screen('profiles',
-      h('div.hero', h('div.logo', '🚂'), h('h1', T('appName')), h('p.sub', T('appSub')),
-        h('div.langsw', ['uz', 'ru'].map(l => h('button.btn' + (I18N.lang === l ? '.on' : ''), { onclick: () => { setLang(l); this.profiles(); } }, l === 'uz' ? 'O‘zbekcha' : 'Русский')))),
-      h('h2', T('who')),
+    screen('profiles',
+      h('div.hero', h('div.logo', h('img', { src: spriteOf('happy'), alt: '' })), h('h1.wordmark', { html: tr(L('Matematika <span>sayohati</span>', 'Математическое <span>путешествие</span>')) }), h('p.sub', T('appSub')),
+        h('div.langsw', ['uz', 'ru'].map(l => h('button.btn' + (I18N.lang === l ? '.on' : ''), { onclick: () => { setLang(l); Voice.loadPack(l); this.profiles(); } }, l === 'uz' ? 'O‘zbekcha' : 'Русский')))),
+      h('h2.center', T('who')),
       h('div.plist',
         d.profiles.map(p => h('button.pcard', { onclick: () => { Snd.init(); Snd.click(); d.current = p.id; save(); onLogin(); } }, h('div', { html: avatarHTML(p, true) }), h('b', p.name), h('small', T('doneLessons', doneCount(p), LEVELS.filter(x => !x.isBoss).length)))),
         h('button.pcard.add', { onclick: () => { Snd.init(); this.newPlayer(); } }, h('div.plus', '+'), h('b', T('newPlayer')))),
@@ -187,10 +191,10 @@ const Screens = {
       h('div.btnrow', h('button.btn', { onclick: () => { m.close(); Store.data.current = null; save(); this.profiles(); } }, '👥 ' + T('switchPlayer')), h('button.btn', { onclick: () => { m.close(); this.shop(); } }, '🛍️ ' + T('shop')))));
   },
 
-  /* ---- map (3D) ---- */
+  /* ---- map (3D): bitta katta "Davom etish" tugmasi, 3 ta o‘yin tugmasi, ⚙ ---- */
   map(part, openCh) {
     this.current = () => this.map(part);
-    const p = P(); part = part || p.lastPart || 1; p.lastPart = part; save();
+    const p = P(); part = part || p.lastPart || 1; p.lastPart = part; touchStreak(p); save();
     const chs = CHAPTERS.filter(c => c.part === part);
     const prog = c => { const d = c.lessons.filter(l => p.lessons[l.key] && p.lessons[l.key].done).length; return { d, t: c.lessons.length, s: chapterStars(p, c) }; };
     let cur = chs.find(c => isUnlocked(p, c.lessons[0]) && !chapterDone(p, c));
@@ -200,50 +204,64 @@ const Screens = {
     CHAPTERS.forEach(c => {
       const pr = prog(c), un = isUnlocked(p, c.lessons[0]);
       states[c.id] = c.part !== part ? { state: 'other', title: tr(c.city), sub: '' }
-        : { state: !un ? 'locked' : c.id === curId ? 'current' : chapterDone(p, c) ? 'done' : 'open', title: tr(c.city), sub: (un ? '' : '🔒 ') + `${pr.d}/${pr.t} · ★ ${pr.s}/${pr.t * 3}` };
+        : { state: !un ? 'locked' : c.id === curId ? 'current' : chapterDone(p, c) ? 'done' : 'open', title: tr(c.city), sub: `${pr.d}/${pr.t} · ★ ${pr.s}` };
     });
-    states.final = part === 2 ? { state: finalOpen ? (curId === 'final' ? 'current' : 'open') : 'locked', title: tr(L('Al-Xorazmiy', 'Аль-Хорезми')), sub: (finalOpen ? '' : '🔒 ') + T('finalTest') } : { state: 'other', title: '', sub: '' };
+    states.final = part === 2 ? { state: finalOpen ? (curId === 'final' ? 'current' : 'open') : 'locked', title: tr(L('Yakuniy sinov', 'Итоговое испытание')), sub: '' } : { state: 'other', title: '', sub: '' };
     const pickSt = id => { if (id === 'final') { if (!finalOpen) { toast('🔒 ' + T('locked')); return; } bossIntro(FINAL); return; } const c = CHAPTERS.find(x => x.id === id); if (!c) return; if (c.part !== part) { this.map(c.part, c); return; } this.station(c); };
-    const chips = h('div.stationlist', chs.map(c => { const pr = prog(c); const un = isUnlocked(p, c.lessons[0]); return h('button.schip' + (un ? '' : '.locked') + (c.id === curId ? '.cur' : '') + (chapterDone(p, c) ? '.done' : ''), { onclick: () => { Snd.click(); if (window.THREE) World3D.focus(c.id); pickSt(c.id); } }, h('span.se', un ? c.emoji : '🔒'), tr(c.city), h('small', ` ${pr.d}/${pr.t}`)); }),
-      part === 2 ? h('button.schip' + (finalOpen ? '' : '.locked'), { onclick: () => pickSt('final') }, h('span.se', '🎓'), tr(L('Al-Xorazmiy', 'Аль-Хорезми'))) : null);
+    /* keyingi dars: shu qismdagi birinchi tugallanmagan */
+    const partLevels = LEVELS.filter(l => (l.chapter ? l.chapter.part === part : part === 2));
+    const nxt = partLevels.find(l => isUnlocked(p, l) && !(p.lessons[l.key] && p.lessons[l.key].done));
+    const ctaSub = nxt ? (nxt.isBoss ? (nxt.isFinal ? T('finalTest') : `${tr(nxt.chapter.city)} · ${tr(nxt.title)}`) : `${tr(nxt.chapter.city)} · ${T('lesson', nxt.n)}`) : T('allDone');
     const ww = h('div.worldwrap');
     const phrase = pickPhraseMap(p);
+    const r = rankOf(p.xp);
+    const t = today(); const giftReady = p.giftDay !== t;
     screen('map3d', ww,
-      h('div.maphud', topbar(p, null), h('div.parttabs', [1, 2].map(n => h('button.ptab' + (n === part ? '.on' : ''), { onclick: () => { Snd.click(); this.map(n); } }, T('part' + n), h('small', n === 1 ? L('I chorak', 'I четверть')[I18N.lang] : L('II chorak', 'II четверть')[I18N.lang]))))),
-      h('div.mapside', h('button.btn', { title: '🎯', onclick: () => { Snd.click(); if (window.THREE) World3D.focus(curId); } }, '🎯'), h('button.btn', { onclick: () => { Snd.click(); Music.setOn(!Music.on); Store.data.settings.bgm = Music.on; save(); toast(Music.on ? '🎵' : '🔇'); } }, '🎵')),
-      h('div.mapmascot', mascot(phrase.text)), chips, bottomNav('map'));
+      h('div.maptop',
+        h('div.plate.mplate', { onclick: () => Screens.profileCard(), html: avatarHTML(p) + `<div><b>${esc(p.name)}</b><small>${tr(r.name)}</small></div>` }),
+        h('div.grow'),
+        h('div.partseg', [1, 2].map(n => h('button' + (n === part ? '.on' : ''), { onclick: () => { Snd.click(); this.map(n); } }, n === 1 ? tr(L('I chorak', 'I четверть')) : tr(L('II chorak', 'II четверть'))))),
+        h('div.grow'),
+        h('div.hudr', coinChip(p), icBtn('gear', () => Screens.settings(), T('settings')))),
+      giftReady ? h('div.chestbtn', h('button.btn.ready', { onclick: () => dailyGift(true), title: T('dailyGift'), 'aria-label': T('dailyGift') }, '🎁')) : null,
+      h('div.mapmascot', mascot(phrase.text, 'happy')),
+      h('div.mapbottom',
+        h('div.gbtns',
+          h('div.gbtn', icBtn('album', () => this.collection(), T('collection')), h('span.t', T('collection'))),
+          h('div.gbtn', icBtn('games', () => this.arcade(), T('gamesBtn')), h('span.t', T('gamesBtn'))),
+          h('div.gbtn', icBtn('shop', () => this.shop(), T('shop')), h('span.t', T('shop')))),
+        h('button.btn.cta', { onclick: () => { Snd.click(); if (nxt) { if (nxt.isBoss && !nxt.isFinal) { this.station(nxt.chapter); setTimeout(() => bossIntro(nxt), 250); } else playLevel(nxt); } else if (cur) this.station(cur); }, html: `<span class="play">${icon('play')}</span><span><b>${T('continueBtn')}</b><small>${esc(ctaSub)}</small></span>` })));
     if (window.THREE) {
       try { World3D.mount(ww, { part, states, current: curId, trainColor: null, onPick: pickSt }); }
-      catch (e) { console.warn(e); ww.append(h('div.center', { style: { color: '#fff', paddingTop: '40vh', fontWeight: 900 } }, '3D')); }
+      catch (e) { console.warn(e); }
     }
     Music.play('map');
     if (openCh) setTimeout(() => this.station(openCh), 350);
-    else { setTimeout(() => speak(phrase.text, 'happy', { voice: phrase.voice }), 700); dailyGift(); }
+    else setTimeout(() => speak(phrase.text, 'happy', { voice: phrase.voice }), 700);
   },
 
-  /* ---- station: xarita ustidagi panel ---- */
+  /* ---- station: darslar yo‘li (node path) ---- */
   station(c) {
     if (!$('.screen.map3d') || (P().lastPart || 1) !== c.part) { this.map(c.part, c); return; }
     this.current = () => this.station(c);
     const p = P();
-    if (!isUnlocked(p, c.lessons[0])) { toast('🔒 ' + T('lockedStation')); speak(T('lockedStation'), 'sad', { silent: true }); return; }
+    if (!isUnlocked(p, c.lessons[0])) { toast('🔒 ' + T('lockedStation')); return; }
     $$('.sheet, .sheetbg').forEach(x => x.remove());
     if (window.THREE) World3D.focus(c.id);
-    const grid = h('div.lgrid');
+    const path = h('div.path');
+    const nx = c.lessons.find(l => isUnlocked(p, l) && !(p.lessons[l.key] && p.lessons[l.key].done));
     c.lessons.forEach(l => {
       const st = p.lessons[l.key] || {}; const un = isUnlocked(p, l);
-      grid.append(h('button.ltile' + (un ? '' : '.locked') + (st.done ? '.done' : ''), {
-        style: { '--sc': c.color },
-        onclick: () => { Snd.click(); if (!un) { toast('🔒 ' + T('locked')); return; } startLesson(l); }
-      },
-        h('div.lnum', l.n), h('div.ltitle', tr(l.title)),
-        h('div.lstars', [1, 2, 3].map(i => h('span' + (st.stars >= i ? '.on' : ''), '★'))),
+      const cls = !un ? '.locked' : l === nx ? '.cur' : st.done ? '.done' : '';
+      path.append(h('button.node' + cls, { onclick: () => { Snd.click(); if (!un) { toast('🔒 ' + T('locked')); return; } startLesson(l); }, 'aria-label': T('lesson', l.n) + ': ' + tr(l.title) },
+        h('div.disc', String(l.n), un ? null : null, !un ? h('span.lockm', { html: icon('lock') }) : null),
         l.cipher ? h('div.lbadge', { title: T('secretWord') }, p.cards[l.key] ? '🔓' : '🔐') : null,
-        un ? null : h('div.lock', '🔒')));
+        h('div.ltitle', tr(l.title)),
+        h('div.stars', [1, 2, 3].map(i => h('span.star' + (st.stars >= i ? '.on' : ''))))));
     });
     const bst = p.lessons[c.boss.key] || {}; const bun = isUnlocked(p, c.boss);
-    grid.append(h('button.ltile.boss' + (bun ? '' : '.locked') + (bst.done ? '.done' : ''), { onclick: () => { Snd.click(); if (!bun) { toast('🔒 ' + T('locked')); return; } bossIntro(c.boss); } },
-      h('div.lnum', c.boss.monster), h('div.ltitle', tr(c.boss.title)), h('div.lsub', tr(c.boss.name)), bst.done ? h('div.lstars', '🏆') : null, bun ? null : h('div.lock', '🔒')));
+    path.append(h('button.node.boss' + (bun ? '' : '.locked') + (bst.done ? '.done' : ''), { onclick: () => { Snd.click(); if (!bun) { toast('🔒 ' + T('locked')); return; } bossIntro(c.boss); } },
+      h('div.disc', c.boss.monster, !bun ? h('span.lockm', { html: icon('lock') }) : null), h('div.ltitle', tr(c.boss.title)), h('small', tr(c.boss.name))));
     const complete = chapterDone(p, c);
     const chest = h('button.chest' + (complete ? (p.postcards[c.id] ? '.opened' : '.ready') : '.closed'), {
       onclick: () => {
@@ -251,40 +269,46 @@ const Screens = {
         if (!p.postcards[c.id]) { p.postcards[c.id] = Date.now(); addCoins(150); save(); Snd.win(); Music.jingle('win'); FX.confetti(); showPostcard(c, true); this.station(c); }
         else showPostcard(c);
       }
-    }, complete ? (p.postcards[c.id] ? '📬' : '🎁') : '🔒🎁');
-    const close = () => { sh.remove(); bg.remove(); this.current = () => this.map(c.part); };
+    }, complete ? (p.postcards[c.id] ? '📬' : '🎁') : '🎁');
+    const close = () => { sh.remove(); bg.remove(); if ((typeof World3D !== 'undefined')) World3D.pause(false); this.current = () => this.map(c.part); };
     const bg = h('div.sheetbg', { onclick: close });
     const sh = h('div.sheet', h('div.grip'),
-      h('div.sthead', { style: { '--sc': c.color } }, h('div.sthemoji', c.emoji), h('div', h('h2', tr(c.city)), h('p', tr(c.title)), h('small', tr(c.range))), h('button.btn.round.xbtn', { onclick: () => { Snd.click(); close(); } }, '✖')),
-      mascot(tr(c.intro), 'happy', { flat: true }), h('h3.lhead', T('chooseLesson')), grid,
+      h('div.sthead', { style: { '--sc': c.color } }, h('div.sthemoji', c.emoji), h('div', h('h2', tr(c.city)), h('p', tr(c.title)), h('small', tr(c.range))), icBtn('close', close, T('back'), '.xbtn')),
+      mascot(tr(c.intro), 'happy', { sm: true }), h('h3.lhead', T('chooseLesson')), path,
       h('div.chestrow', chest, h('div', tr(L('Bekatni to‘liq tugating va otkritka oling!', 'Пройди всю станцию и получи открытку!')))));
     document.body.append(bg, sh);
+    setTimeout(() => { if ((typeof World3D !== 'undefined') && sh.isConnected) World3D.pause(true); }, 900);
     speak(tr(c.intro), 'happy', { sheet: true });
   },
 
   finalIntro() { bossIntro(FINAL); },
 
-  /* ---- results ---- */
+  /* ---- results: yulduzlar ketma-ket, bitta asosiy tugma ---- */
   results(r) {
     const p = P();
-    const s = screen('results',
+    const helped = r.boss && !r.win;
+    const title = r.boss ? (r.win ? T('bossWin') : T('bossHelped')) : T('levelDone');
+    const msg = r.boss ? (r.win ? T('bossWin') : T('bossHelped')) : r.stars === 3 ? T('greatJob') : T('levelDone');
+    const nextBtn = r.next ? h('button.btn.big.go', { onclick: () => { Snd.click(); r.next(); } }, T('next'), ic('next')) : h('button.btn.big.go', { onclick: () => { Snd.click(); helped ? r.again() : r.back(); } }, helped ? T('again') : T('toMap'), ic(helped ? 'retry' : 'map'));
+    screen('results',
       h('div.resbox',
-        h('h1', r.boss ? (r.win ? T('bossWin') : T('gameOver')) : T('levelDone')),
-        r.boss ? h('div.bigemoji', r.win ? '🏆' : r.lvl.monster || '👹') : h('div.bigstars', [1, 2, 3].map(i => h('span.bs' + (r.stars >= i ? '.on' : ''), { style: { animationDelay: (i * .25) + 's' } }, '★'))),
-        mascot(r.boss ? (r.win ? T('bossWin') : T('bossLose')) : r.stars === 3 ? T('greatJob') : T('levelDone'), r.win === false ? 'sad' : 'happy'),
+        h('h1', title),
+        r.boss ? h('div.bigemoji', r.win ? '🏆' : '🤝') : h('div.bigstars', [1, 2, 3].map(i => h('span.bs' + (r.stars >= i ? '.on' : ''), { style: { animationDelay: (i * .35) + 's' } }))),
+        mascot(msg, 'happy'),
         h('div.resstats',
-          h('div', h('b', '+' + r.coins), h('small', '🪙 ' + T('coins'))),
-          h('div', h('b', r.correct + '/' + r.total), h('small', '✅')),
-          h('div', h('b', String(r.mistakes)), h('small', '❌ ' + T('mistakes'))),
+          h('div', h('b', h('span.coin'), '+' + r.coins), h('small', T('coins'))),
+          h('div', h('b', r.firstTry + '/' + r.total), h('small', T('firstTry'))),
           h('div', h('b', '+' + r.xp), h('small', 'XP'))),
         r.rewards.length ? h('div.rewards', r.rewards) : null,
-        h('div.btnrow',
-          h('button.btn.big', { onclick: () => { Snd.click(); r.again(); } }, '🔄 ' + T('again')),
-          r.next ? h('button.btn.big.go', { onclick: () => { Snd.click(); r.next(); } }, T('next') + ' ➡') : null,
-          h('button.btn.big', { onclick: () => { Snd.click(); r.back(); } }, '🗺️ ' + T('toMap')))));
+        h('div.resbtns',
+          icBtn('retry', () => r.again(), T('again')),
+          nextBtn,
+          icBtn('map', () => r.back(), T('toMap')))));
     Music.stop();
-    if (r.win !== false && (r.stars >= 2 || r.win)) { Music.jingle('win'); FX.confetti(r.stars === 3 || r.win ? 180 : 90); } else if (r.win === false) Music.jingle('lose'); else Music.jingle('win');
-    const msg = $('.resbox .bubble'); if (msg) setTimeout(() => speak(msg.textContent, r.win === false ? 'sad' : 'happy'), 600);
+    Music.jingle('win');
+    const big = r.win || r.stars === 3; setTimeout(() => FX.confetti(big ? 120 : 60), r.boss ? 300 : 1250);
+    if (r.boss && r.win && window.THREE) { /* tong otdi */ }
+    setTimeout(() => speak(msg, 'happy'), 600);
   },
 
   /* ---- shop ---- */
@@ -299,12 +323,12 @@ const Screens = {
       grid.append(h('div.sitem' + (on ? '.on' : ''),
         h('div.sie', it.e || '∅'), it.n ? h('div.sin', tr(it.n)) : null,
         own ? h('button.btn' + (on ? '.on' : ''), { onclick: () => { p[field] = it.id; save(); Snd.click(); this.shop(tab); } }, on ? '✔ ' + T('wearing') : T('wear'))
-          : h('button.btn.buy', {
+          : h('button.btn.buy.sm', {
             onclick: e => {
               if (p.coins < it.p) { toast('🪙 ' + T('notEnough')); FX.shake(e.currentTarget); return; }
-              p.coins -= it.p; p.owned.push(it.id); p.stats.bought = (p.stats.bought || 0) + 1; p[field] = it.id; save(); Snd.coin(); FX.confetti(50); checkBadges(); this.shop(tab);
+              p.coins -= it.p; p.owned.push(it.id); p.stats.bought = (p.stats.bought || 0) + 1; p[field] = it.id; save(); Snd.coin(); checkBadges(); this.shop(tab);
             }
-          }, '🪙 ' + it.p)));
+          }, h('span.coin'), String(it.p))));
     });
     screen('shop', topbar(p, T('shop')),
       h('div.shophero', { html: avatarHTML(p, true) }),
@@ -312,40 +336,33 @@ const Screens = {
       grid, h('div.spacer'), bottomNav('shop'));
   },
 
-  /* ---- album ---- */
-  album() {
-    this.current = this.album;
-    const p = P();
-    const pc = h('div.cardgrid', CHAPTERS.map(c => p.postcards[c.id]
+  /* ---- Kolleksiya: otkritkalar · sirli so‘zlar · nishonlar ---- */
+  collection(tab = 'post') {
+    this.current = () => this.collection(tab);
+    const p = P(); checkBadges(true);
+    const facts = LEVELS.filter(l => l.cipher);
+    const tabs = { post: T('postcards2') + ` ${Object.keys(p.postcards).length}/${CHAPTERS.length}`, facts: T('facts') + ` ${Object.keys(p.cards).length}/${facts.length}`, badges: T('badges') + ` ${Object.keys(p.badges).length}/${BADGES.length}` };
+    let body;
+    if (tab === 'post') body = h('div.cardgrid', CHAPTERS.map(c => p.postcards[c.id]
       ? h('button.pcardmini', { style: { '--sc': c.color }, onclick: () => showPostcard(c) }, h('div.pe', c.emoji), h('b', tr(c.city)))
-      : h('div.pcardmini.locked', h('div.pe', '❔'), h('b', tr(c.city)))));
-    const facts = [];
-    LEVELS.forEach(l => { if (l.cipher) facts.push(l); });
-    const fc = h('div.cardgrid', facts.map(l => p.cards[l.key]
+      : h('div.pcardmini.locked', { style: { '--sc': c.color } }, h('div.pe', '❔'), h('b', tr(c.city)))));
+    else if (tab === 'facts') body = h('div.cardgrid', facts.map(l => p.cards[l.key]
       ? h('button.factmini', { onclick: () => showFact(l) }, h('b', l.cipher.letters.join('')), h('small', T('lesson', l.n) + (l.chapter.part === 2 ? ' · II' : '')))
       : h('div.factmini.locked', h('b', '🔐'), h('small', T('lesson', l.n) + (l.chapter.part === 2 ? ' · II' : '')))));
-    screen('album', topbar(p, T('album')),
-      h('h2', '📮 ' + T('postcards') + ` (${Object.keys(p.postcards).length}/${CHAPTERS.length})`), pc,
-      h('h2', '🔐 ' + T('facts') + ` (${Object.keys(p.cards).length}/${facts.length})`), fc, h('div.spacer'), bottomNav('album'));
+    else body = h('div.badgegrid', BADGES.map(b => h('div.badge' + (p.badges[b.id] ? '.on' : ''), h('div.be', b.e), h('b', tr(b.n)), h('small', tr(b.d)))));
+    screen('collectionS', topbar(p, T('collection')),
+      h('div.tabs', Object.keys(tabs).map(k => h('button.tab' + (k === tab ? '.on' : ''), { onclick: () => { Snd.click(); this.collection(k); } }, tabs[k]))),
+      body, h('div.spacer'));
   },
-  badges() {
-    this.current = this.badges;
-    const p = P(); checkBadges(true);
-    screen('badgesS', topbar(p, T('badges')),
-      h('h2', '🏅 ' + T('badges') + ` (${Object.keys(p.badges).length}/${BADGES.length})`),
-      h('div.badgegrid', BADGES.map(b => h('div.badge' + (p.badges[b.id] ? '.on' : ''), h('div.be', b.e), h('b', tr(b.n)), h('small', tr(b.d))))),
-      h('div.spacer'), bottomNav('badges'));
-  },
+  album() { this.collection('post'); },
+  badges() { this.collection('badges'); },
 
   /* ---- parents ---- */
   parentsGate() {
-    let timer = null, prog = 0;
-    const fill = h('div.holdfill');
-    const btn = h('button.btn.big.hold', {
-      onpointerdown: () => { prog = 0; timer = setInterval(() => { prog += 5; fill.style.width = prog + '%'; if (prog >= 100) { clearInterval(timer); m.close(); this.parents(); } }, 100); },
-      onpointerup: () => { clearInterval(timer); fill.style.width = '0'; }, onpointerleave: () => { clearInterval(timer); fill.style.width = '0'; }
-    }, fill, h('span', '👨‍👩‍👧 ' + T('parents')));
-    const m = modal(h('div', h('h2', T('parents')), h('p', T('holdToOpen')), btn));
+    const x = rnd(6, 9), y = rnd(6, 9), ans = x * y;
+    const opts = shuffle([ans, ans + x, ans - y]);
+    const m = modal(h('div.gate', h('h2', T('parents')), h('p', T('gateQ')), h('div.q', `${x} × ${y} = ?`),
+      h('div.opts', opts.map(o => h('button.btn.big', { onclick: () => { if (o === ans) { m.close(); this.parents(); } else { Snd.bad(); m.close(); } } }, String(o))))));
   },
   parents() {
     this.current = this.parents;
@@ -354,7 +371,7 @@ const Screens = {
     const sk = Object.entries(p.stats.skills).map(([k, v]) => ({ k, r: v[0], t: v[1], pct: Math.round(100 * v[0] / Math.max(1, v[1])) })).sort((a, b) => a.pct - b.pct);
     const weak = sk.filter(x => x.t >= 3 && x.pct < 75).slice(0, 4);
     const lessonRows = LEVELS.map(l => { const st = p.lessons[l.key]; return h('tr', h('td', l.isBoss ? (l.isFinal ? '🎓' : '⚔️') : (l.chapter.part === 1 ? 'I' : 'II') + ' · ' + l.n), h('td', tr(l.title)), h('td', st && st.done ? '★'.repeat(st.stars || 0) || '✔' : '—'), h('td', st ? String(st.plays || 0) : '0'), h('td', h('button.btn.sm', { onclick: () => l.isBoss ? bossIntro(l) : startLesson(l) }, '▶'))); });
-    screen('parents', topbar(p, T('parents'), () => this.map()),
+    screen('parents', topbar(p, T('parents')),
       h('div.pgrid',
         h('div.pbox', h('b', String(doneCount(p))), h('small', T('lessonsDone'))),
         h('div.pbox', h('b', String(p.stats.answered)), h('small', T('solved'))),
@@ -385,8 +402,10 @@ const Screens = {
       row('🔊 ' + T('sound'), st.sound !== false, v => { st.sound = v; Snd.on = v; }),
       row('🎵 ' + tr(L('Musiqa', 'Музыка')), st.bgm !== false, v => { st.bgm = v; Music.setOn(v); }),
       row('🗣️ ' + tr(L('Ovozli o‘qib berish', 'Озвучка заданий')), st.voice !== false, v => { st.voice = v; Voice.on = v; if (v) speak(tr(pick(PHRASES.start)), 'happy'); }),
+      row('🌿 ' + T('calmMode'), !!st.calm, v => { st.calm = v; applyCalm(); }),
       h('div.setrow', h('span', '🌐 ' + T('language')), h('div', ['uz', 'ru'].map(l => h('button.btn.sm' + (I18N.lang === l ? '.on' : ''), { onclick: e => { setLang(l); Voice.loadPack(l); e.target.closest('.modalbg').remove(); Screens.refresh(); } }, l === 'uz' ? 'O‘zbekcha' : 'Русский')))),
-      h('div.voicehint', voiceOk ? '✅ ' + tr(L('Ovoz ishlayapti.', 'Озвучка работает.')) : '💡 ' + tr(L('Bu brauzerda o‘zbekcha ovoz topilmadi. Microsoft Edge brauzerida tabiiy o‘zbekcha ovoz (Madina, Sardor) bor. Ruscha ovoz deyarli hamma qurilmada ishlaydi.', 'В этом браузере нет узбекского голоса. В Microsoft Edge есть естественные узбекские голоса (Мадина, Сардор). Русский голос работает почти везде.')))));
+      h('div.voicehint', voiceOk ? '✅ ' + tr(L('Ovoz ishlayapti.', 'Озвучка работает.')) : '💡 ' + tr(L('Bu brauzerda o‘zbekcha ovoz topilmadi. Microsoft Edge brauzerida tabiiy o‘zbekcha ovoz (Madina, Sardor) bor. Ruscha ovoz deyarli hamma qurilmada ishlaydi.', 'В этом браузере нет узбекского голоса. В Microsoft Edge есть естественные узбекские голоса (Мадина, Сардор). Русский голос работает почти везде.'))),
+      h('div.btnrow', h('button.btn', { onclick: e => { e.target.closest('.modalbg').remove(); Screens.parentsGate(); }, html: icon('parents') + ' ' + T('parents') }), h('button.btn', { onclick: e => { e.target.closest('.modalbg').remove(); Store.data.current = null; save(); Screens.profiles(); } }, '👥 ' + T('switchPlayer')))));
   },
 };
 
@@ -413,18 +432,21 @@ function checkBadges(silent) {
   if (!silent) got.forEach((b, k) => setTimeout(() => { Snd.coin(); toast(`<span class="tb">${b.e}</span> <b>${T('newBadge')}</b><br>${tr(b.n)}`, 3500); }, 600 + k * 900));
   return got;
 }
-function dailyGift() {
-  const p = P(); const t = today();
+function touchStreak(p) {
+  const t = today();
   if (p.lastDay !== t) {
     const y = new Date(); y.setDate(y.getDate() - 1); const yd = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate();
     p.streak = p.lastDay === yd ? p.streak + 1 : 1; p.lastDay = t; save();
   }
+}
+function dailyGift() {
+  const p = P(); const t = today(); touchStreak(p);
   if (p.giftDay === t) return;
   const amount = 20 + Math.min(p.streak, 7) * 10;
   const chest = h('button.bigchest', {
     onclick: () => {
       p.giftDay = t; addCoins(amount); save(); Snd.coin(); Snd.win(); FX.confetti(120);
-      chest.textContent = '🪙'; chest.disabled = true; info.innerHTML = `<b>+${amount}</b> 🪙`; checkBadges(); setTimeout(() => m.close(), 1600);
+      chest.textContent = '🪙'; chest.disabled = true; info.innerHTML = `<b>+${amount}</b>`; checkBadges(); $$('.chestbtn').forEach(x => x.remove()); setTimeout(() => m.close(), 1400);
     }
   }, '🎁');
   const info = h('div.giftinfo', T('openChest'));
@@ -466,8 +488,13 @@ function startLesson(l) {
 }
 function bossIntro(b) {
   const tasks = b.isFinal ? FINAL.make() : bossTasks(b);
-  const m = modal(h('div.bossintro', h('div.monster', b.monster), h('h2', tr(b.title)), h('h3', tr(b.name)), h('p', T('bossIntro', tr(b.name))),
-    h('div.hearts', '❤️'.repeat(b.hearts || 5)), h('button.btn.big.go', { onclick: () => { m.close(); Snd.boss(); Play.start({ lvl: b, tasks, mode: 'boss', title: tr(b.title), sub: tr(b.name), hearts: b.hearts || 5 }); } }, '⚔️ ' + T('play'))), { onClose: () => Voice.stop() });
+  const n = b.hearts || 5;
+  const m = modal(h('div.bossintro',
+    h('h2', tr(b.title)),
+    h('div.vs', h('img', { src: spriteOf('help'), alt: '' }), h('b', 'VS'), h('div.mon', b.monster)),
+    h('h3', tr(b.name)), h('p', T('bossIntro', tr(b.name))),
+    h('div.hearts', { style: { justifyContent: 'center', margin: '10px 0' } }, Array.from({ length: n }, () => h('span.heart'))),
+    h('button.btn.big.go', { onclick: () => { m.close(); Snd.boss(); Play.start({ lvl: b, tasks, mode: 'boss', title: tr(b.title), sub: tr(b.name), hearts: n }); } }, '⚔️ ' + T('play'))), { cls: 'night', onClose: () => Voice.stop() });
   Music.play('boss'); Voice.say(T('bossIntro', tr(b.name)));
 }
 function bossTasks(b) {
@@ -488,36 +515,43 @@ function startMistakes() {
 const Play = {
   active: false,
   start(cfg) {
-    Object.assign(this, { res: [], cfg, idx: 0, mistakes: 0, correct: 0, combo: 0, coins: 0, xp: 0, attempts: 0, stepMist: 0, t0: Date.now(), hearts: cfg.hearts || 0, bossHP: cfg.tasks.length, rewards: [], fixedIdx: [] });
+    Object.assign(this, { res: [], cfg, idx: 0, mistakes: 0, correct: 0, firstTry: 0, combo: 0, coins: 0, xp: 0, attempts: 0, stepMist: 0, t0: Date.now(), hearts: cfg.hearts || 0, bossHP: cfg.tasks.length, bossTotal: cfg.tasks.length, rewards: [], fixedIdx: [], requeued: 0, helped: false });
     this.render();
   },
   get task() { return this.cfg.tasks[this.idx]; },
+  heartsEl() { return Array.from({ length: this.cfg.hearts }, (_, k) => h('span.heart' + (k < this.hearts ? '' : '.off'))); },
   render() {
-    const p = P(); const cfg = this.cfg; const t = this.task;
-    Fields.reset(); this.attempts = 0; this.stepMist = 0; this.locked = false;
+    const p = P(); const cfg = this.cfg; const t = this.task; const boss = cfg.mode === 'boss';
+    Fields.reset(); this.attempts = 0; this.stepMist = 0; this.locked = false; this.hintLvl = 0; this.hinted = false; this.stepHit = false; this.revealed = false;
     const n = cfg.tasks.length, pct = k => (n > 1 ? 100 * k / (n - 1) : 0);
     const trainE = (TRAINS.find(x => x.id === p.train) || TRAINS[0]).e;
-    this.res = this.res || [];
-    const dots = h('div.ptrack', h('div.rail'), h('div.fill', { style: { width: pct(this.idx) + '%' } }), cfg.tasks.map((x, k) => h('div.stop' + (k < this.idx ? (this.res[k] === false ? '.bad' : '.done') : ''), { style: { left: pct(k) + '%' } })), h('div.tr', { style: { left: pct(this.idx) + '%' } }, trainE));
+    const ribbon = h('div.ribbon', h('div.rail', h('div.fill', { style: { width: pct(this.idx) + '%' } }), cfg.tasks.map((x, k) => h('div.stop' + (k < this.idx ? (this.res[k] === false ? '.retry' : '.done') : ''), { style: { left: pct(k) + '%' } })), h('div.tr', { style: { left: pct(this.idx) + '%' } }, trainE)));
     const card = h('div.card' + (t.src === 'gen' ? '.gen' : ''));
-    const tag = h('div.ttag' + (t.src === 'gen' ? '.g' : ''), t.src === 'gen' ? '🧩 ' + T('extraTask') : '📖 ' + T('textbookTask') + (t.ex ? ' · ' + tr(t.ex) : ''));
-    card.append(tag);
+    this.mascotEl = h('div.cmascot.mascot', h('img.mimg', { src: spriteOf('idle'), alt: T('mascotName') }), h('div.bubble', tr(pick(PHRASES.start))));
+    card.append(this.mascotEl);
+    card.append(h('div.ttag' + (t.src === 'gen' ? '.g' : ''), t.src === 'gen' ? '🧩 ' + T('extraTask') : '📖 ' + T('textbookTask') + (t.ex ? ' · ' + tr(t.ex) : '')));
     const body = h('div.tbody'); card.append(body);
-    let wfn = W[t.type] || W.num;
+    const wfn = W[t.type] || W.num;
     this.widget = wfn(t, body);
-    const bossBar = cfg.mode === 'boss' ? h('div.bossarena', h('div.mstage', { 'data-mode': 'duel', 'data-monster': cfg.lvl.monster }), h('div.hud', h('div.hearts#hearts', '❤️'.repeat(Math.max(0, this.hearts)) + '🖤'.repeat(Math.max(0, cfg.hearts - this.hearts))), h('div.hpbar', h('div#hp', { style: { width: (100 * this.bossHP / cfg.tasks.length) + '%' } })), h('div.bossname', cfg.lvl.monster + ' ' + tr(cfg.lvl.name)))) : null;
+    const bossBar = boss ? h('div.bossarena', h('div.mstage', { 'data-mode': 'duel', 'data-monster': cfg.lvl.monster }),
+      h('div.hud', h('div.hearts#hearts', this.heartsEl()), h('div.hpbar', h('div#hp', { style: { width: (100 * this.bossHP / this.bossTotal) + '%' } })), h('div.hpnum#hpnum', `${Math.max(0, this.bossHP)}/${this.bossTotal}`)),
+      h('div.bossname', tr(cfg.lvl.name))) : null;
     const tools = h('div.tools',
-      h('button.btn.tool', { onclick: () => this.showHint() }, '💡 ' + T('hint')),
-      h('button.btn.tool', { onclick: () => this.listen() }, '🔊 ' + T('listen')),
-      h('div.combo#combo', this.combo >= 2 ? `🔥 ${this.combo} ${T('combo')}` : ''));
-    this.mascotEl = cfg.mode === 'boss' ? mascot(tr(pick(PHRASES.start)), '', { flat: true }) : mascot(tr(pick(PHRASES.start)));
-    screen('play' + (cfg.mode === 'boss' ? ' bossmode' : ''),
-      h('div.playtop', h('button.btn.round', { onclick: () => this.quit() }, '✖'), h('div.ptitle', h('b', cfg.title), h('small', cfg.sub)), h('div.pill.coins', '🪙 ', h('b#coinCount', fmt(p.coins)))),
-      dots, bossBar,
-      h('div.playmain', card, h('div.side', this.mascotEl, tools)),
-      this.widget.keypad ? Keypad(() => this.okPressed()) : null);
+      h('button.btn.tool.hintb', { onclick: () => this.showHint(), html: icon('hint') + ' ' + T('hint') }),
+      h('button.btn.tool', { onclick: () => this.listen(), html: icon('sound') + ' ' + T('listen') }));
+    const keys = !!this.widget.keypad;
+    this.dock = h('div.dock', tools, keys ? Keypad(() => this.okPressed()) : null);
+    screen('play' + (keys ? '.haskeys' : '.nokeysS') + (boss ? '.bossmode' : ''),
+      h('div.playhud', icBtn('back', () => this.quit(), T('back')), h('div.ptitle', cfg.title, h('small', cfg.sub)), ribbon, coinChip(p)),
+      bossBar,
+      h('div.playmain' + (keys ? '' : '.nokeys'), card, this.dock));
+    document.body.classList.add('playing'); if (boss) document.body.classList.add('bossbody');
+    const col = cfg.lvl.chapter ? cfg.lvl.chapter.color : '#F2A918'; document.body.style.setProperty('--sc', col);
+    if (keys) Keypad.sync();
+    if (keys && innerWidth <= 980 && Fields.active) setTimeout(() => { const f = Fields.active; if (f && f.isConnected) f.scrollIntoView({ block: 'center' }); }, 60);
     this.active = true;
-    Music.play(cfg.mode === 'boss' ? 'boss' : 'play');
+    if (boss && window.THREE) Stage3D.setTyping(true);
+    Music.play(boss ? 'boss' : 'play');
     if (t.type === 'cipher') { this.say(tr(VOICE_MISC[0]), 'happy', true); setTimeout(() => this.readTask(), 50); }
     else setTimeout(() => this.readTask(), 350);
   },
@@ -532,59 +566,71 @@ const Play = {
     return { main, extra };
   },
   readTask() { if (!this.active) return; const { main, extra } = this.promptOf(this.task); const d = Voice.say(main, extra); if (d && window.THREE) Stage3D.talk(d); },
-  say(text, mood, silent) { if (!this.mascotEl) return; $('.bubble', this.mascotEl).textContent = text; this.mascotEl.className = 'mascot' + (mood ? ' ' + mood : ''); if (window.THREE) Stage3D.setMood(mood || 'idle'); if (!silent) { const d = Voice.say(text.replace(/^💡 /, '')); if (d && window.THREE) Stage3D.talk(d); } },
+  say(text, mood, silent) {
+    if (!this.mascotEl) return;
+    $('.bubble', this.mascotEl).textContent = text;
+    const im = $('img.mimg', this.mascotEl); if (im) im.src = spriteOf(mood === 'sad' ? 'think' : mood || 'idle');
+    this.mascotEl.classList.remove('happy', 'sad'); if (mood) { void this.mascotEl.offsetWidth; this.mascotEl.classList.add(mood); }
+    if (!silent) { const d = Voice.say(text.replace(/^💡 /, '')); if (d && window.THREE && this.cfg.mode === 'boss') Stage3D.talk(d); }
+  },
   okPressed() {
+    if (this.revealed) { this.next(); return; }
     if (this.locked || !this.widget || !this.widget.check) return;
     const r = this.widget.check();
     if (r === null || r === undefined) { Snd.click(); return; }
-    if (r === 'step') { return; }
+    if (r === 'step') { Keypad.sync(); return; }
     this.submit(r, Fields.active || $('.card'));
   },
+  /* ko‘p qadamli vidjetlarda (bo‘lish, shifr, tartib) bitta qadam xatosi */
   stepWrong(el) {
     this.mistakes++; this.stepMist++; this.combo = 0; Snd.bad(); if (el) FX.shake(el);
-    this.say(tr(pick(PHRASES.bad)), 'sad'); this.updCombo(); this.recordSkill(false);
-    this.recordMistake();
-    if (this.cfg.mode === 'boss') this.bossHit();
+    this.say(T('tryAgainStep'), 'think');
+    if (this.stepMist === 1) { this.recordSkill(false); this.recordMistake(); }
+    if (this.stepMist === 2 && !this.hinted) this.showHint(2);
+    if (this.cfg.mode === 'boss' && this.stepMist === 3 && !this.stepHit) { this.stepHit = true; this.bossHit(); }
   },
   submit(ok, el) {
     if (this.locked) return;
-    const t = this.task, p = P();
+    const t = this.task, p = P(); const boss = this.cfg.mode === 'boss';
     if (ok) {
       this.locked = true;
-      const first = this.attempts === 0 && this.stepMist === 0;
-      this.correct++;
+      const first = this.attempts === 0 && this.stepMist === 0 && !this.hinted;
+      this.correct++; if (first) this.firstTry++;
       if (first) { this.combo++; p.stats.bestCombo = Math.max(p.stats.bestCombo, this.combo); }
-      const gain = first ? 5 + Math.min(this.combo, 6) + (t.type === 'cipher' ? 15 : 0) + (t.type === 'ldiv' || t.type === 'col' ? 3 : 0) : 2;
+      const gain = first ? 5 + Math.min(this.combo, 5) + (t.type === 'cipher' ? 15 : 0) + (t.type === 'ldiv' || t.type === 'col' ? 3 : 0) : 2;
       this.coins += gain; this.xp += first ? 10 : 4; addCoins(gain);
-      this.recordSkill(true);
-      Snd.ok(); if (el) { FX.stars(el); FX.floatText(el, '+' + gain + ' 🪙'); }
-      this.res[this.idx] = first; const bc = h('div.bigcheck', first ? (this.combo >= 5 ? '🔥' : '✅') : '👍'); document.body.append(bc); setTimeout(() => bc.remove(), 950);
-      this.say(tr(pick(PHRASES.ok)), 'happy'); this.updCombo();
-      if (this.cfg.mode === 'boss') this.bossDamage();
+      if (this.stepMist === 0 && this.attempts === 0) this.recordSkill(true);
+      Snd.ok(); if (el) FX.coinsTo(el, Math.min(8, 2 + Math.round(gain / 3)));
+      this.res[this.idx] = this.attempts === 0 && this.stepMist === 0;
+      this.say(tr(pick(PHRASES.ok)), 'happy', true);
+      if (boss) { if (window.THREE) Stage3D.setTyping(false); this.bossDamage(); }
       if (this.cfg.mode === 'mistakes') this.fixedIdx.push(this.idx);
-      /* cipher reward card */
       if (t.type === 'cipher' && this.cfg.lvl.key && !this.cfg.lvl.isBoss) {
         const isNew = !p.cards[this.cfg.lvl.key]; p.cards[this.cfg.lvl.key] = Date.now();
         save();
-        setTimeout(() => { Music.jingle('win'); FX.confetti(140); const m = modal(h('div.factcard', isNew ? h('div.newtag', T('newCard')) : null, h('div.fword', t.letters.map(x => h('span', x))), h('p', tr(t.info))), { onClose: () => { Voice.stop(); this.next(); } }); Voice.say(tr(t.info)); }, 700);
+        setTimeout(() => { Music.jingle('win'); FX.confetti(90); modal(h('div.factcard', isNew ? h('div.newtag', T('newCard')) : null, h('div.fword', t.letters.map(x => h('span', x))), h('p', tr(t.info))), { onClose: () => { Voice.stop(); this.next(); } }); Voice.say(tr(t.info)); }, 700);
         return;
       }
-      setTimeout(() => this.next(), t.type === 'ldiv' || t.type === 'col' ? 1300 : 900);
+      setTimeout(() => this.next(), t.type === 'ldiv' || t.type === 'col' ? 1100 : 900);
     } else {
+      const maxTries = this.widget.keypad ? 3 : 2;
       this.attempts++; this.mistakes++; this.combo = 0; Snd.bad(); if (el) FX.shake(el);
       this.res[this.idx] = false;
-      this.recordSkill(false); this.recordMistake(); this.updCombo();
-      if (this.cfg.mode === 'boss') { this.bossHit(); if (this.locked) return; }
-      if (this.attempts >= 2) {
-        this.locked = true;
+      if (this.attempts === 1) { this.recordSkill(false); this.recordMistake(); }
+      if (this.attempts >= maxTries) {
+        this.locked = true; this.revealed = true;
+        $$('.field.bad, .choice.bad').forEach(f => f.classList.remove('bad'));
         this.widget.reveal && this.widget.reveal();
-        this.say(T('answerWas', this.widget.answerText ? this.widget.answerText() : ''), 'sad');
-        const nb = h('button.btn.big.go.nextbtn', { onclick: () => { nb.remove(); this.next(); } }, T('next') + ' ➡');
-        $('.card').append(nb);
-        if (t.hint) $('.card').append(h('div.hintbox', '💡 ' + tr(t.hint)));
+        this.say(T('answerWas', this.widget.answerText ? this.widget.answerText() : ''), 'think');
+        if (t.hint && !$('.hintbox')) $('.card').append(h('div.hintbox', { html: icon('hint') + ' ' }, tr(t.hint)));
+        const nb = h('button.btn.big.go.revealbtn', { onclick: () => { Snd.click(); this.next(); } }, T('understood'), ic('next'));
+        const kp = $('.keypad', this.dock); if (kp) kp.replaceWith(nb); else this.dock.append(nb);
+        /* xato topshiriqqa o‘xshashini dars oxiriga qo‘shamiz (09: re-queue) */
+        if (this.cfg.mode === 'lesson' && this.requeued < 2 && t.skill && t.type !== 'cipher') { try { const g = genFor([t.skill]); if (g) { g.src = 'gen'; this.cfg.tasks.push(g); this.requeued++; } } catch (e) { } }
+        if (boss) this.bossHit();
       } else {
-        this.say(tr(pick(PHRASES.bad)) + (t.hint ? '' : ''), 'sad');
-        setTimeout(() => { $$('.field.bad').forEach(f => { if (!f.disabled) f.classList.remove('bad'); }); $$('.choice.bad').forEach(b => b.classList.remove('bad')); }, 900);
+        this.say(tr(pick(PHRASES.bad)), 'think');
+        if (this.attempts === maxTries - 1 && maxTries === 3) this.showHint(2);
       }
     }
   },
@@ -601,27 +647,41 @@ const Play = {
     if (copy.type === 'choice' && copy.a === -1) return;
     p.mistakes.push({ task: copy, at: Date.now() }); if (p.mistakes.length > 60) p.mistakes.shift();
   },
-  updCombo() { const c = $('#combo'); if (c) { c.textContent = this.combo >= 2 ? `🔥 ${this.combo} ${T('combo')}` : ''; if (this.combo >= 2) FX.pop(c); } },
-  bossDamage() { this.bossHP--; const upd = () => { const hp = $('#hp'); if (hp) hp.style.width = (100 * Math.max(0, this.bossHP) / this.cfg.tasks.length) + '%'; Snd.hit(); }; if (window.THREE) Stage3D.shoot(upd); else upd(); if (this.bossHP <= 0 && window.THREE) setTimeout(() => Stage3D.monsterDie(), 600); },
+  updCombo() { },
+  bossDamage() {
+    this.bossHP--;
+    const upd = () => { const hp = $('#hp'); if (hp) hp.style.width = (100 * Math.max(0, this.bossHP) / this.bossTotal) + '%'; const hn = $('#hpnum'); if (hn) hn.textContent = `${Math.max(0, this.bossHP)}/${this.bossTotal}`; Snd.hit(); };
+    if (window.THREE) Stage3D.shoot(upd); else upd();
+    if (this.bossHP <= 0) { if (window.THREE) setTimeout(() => Stage3D.monsterDie(), 600); if (!this.helped) setTimeout(() => { const a = $('.bossarena'); if (a) a.classList.add('win'); }, 700); }
+  },
   bossHit() {
-    this.hearts--; const hs = $('#hearts'); if (hs) { hs.textContent = '❤️'.repeat(Math.max(0, this.hearts)) + '🖤'.repeat(Math.max(0, (this.cfg.hearts) - Math.max(0, this.hearts))); FX.shake(hs); }
+    if (this.helped) { if (window.THREE) Stage3D.monsterAttack(() => Snd.hit()); return; }
+    this.hearts--; const hs = $('#hearts'); if (hs) { hs.innerHTML = ''; hs.append(...this.heartsEl()); FX.shake(hs); }
     if (window.THREE) Stage3D.monsterAttack(() => Snd.hit());
-    if (this.hearts <= 0) { this.locked = true; setTimeout(() => this.finish(false), 900); }
+    if (this.hearts <= 0) { this.helped = true; setTimeout(() => { this.say(T('bossHelp'), 'help'); toast('🤝 ' + T('bossHelp'), 3500); }, 700); }
   },
   next() {
     if (this.idx >= this.cfg.tasks.length - 1) return this.finish(true);
     this.idx++; this.render();
   },
-  showHint() {
+  /* yordam zinapoyasi: 1) qayerga qarash 2) usul (karta ichida) 3) birinchi raqam */
+  showHint(force) {
     const t = this.task; Snd.click();
+    this.hintLvl = force ? Math.max(this.hintLvl, force) : this.hintLvl + 1;
     const generic = { order: HINTS.order, col: HINTS.col, ldiv: HINTS.ldiv, qr: HINTS.rem, cmp: HINTS.compare, time: HINTS.time, eq: HINTS.eqAdd };
-    const hint = t.hint || generic[t.type] || L('Masalani diqqat bilan o‘qing: nima ma’lum va nimani topish kerak?', 'Прочитай задачу внимательно: что известно и что нужно найти?');
-    this.say('💡 ' + tr(hint));
+    const hint = tr(t.hint || generic[t.type] || L('Masalani diqqat bilan o‘qing: nima ma’lum va nimani topish kerak?', 'Прочитай задачу внимательно: что известно и что нужно найти?'));
+    if (this.hintLvl <= 1) { this.say('💡 ' + hint, 'think'); if (Fields.active) FX.pop(Fields.active); return; }
+    this.hinted = true;
+    let box = $('.card .hintbox'); if (!box) { box = h('div.hintbox'); $('.card').append(box); }
+    let extra = '';
+    if (this.hintLvl >= 3 && typeof t.a === 'number' && !this.widget.multi) extra = ' ' + tr(L('Javob {0} bilan boshlanadi.', 'Ответ начинается с {0}.')).replace('{0}', String(t.a)[0]);
+    box.innerHTML = icon('hint') + ' '; box.append(hint + extra);
+    this.say('💡 ' + hint + extra, 'think', !!force);
   },
   listen() {
     const { main, extra } = this.promptOf(this.task);
     const d = Voice.say(main, extra, { force: true });
-    if (!d) { toast('🔇 ' + T('noVoice')); Screens.settings(); } else if (window.THREE) Stage3D.talk(d);
+    if (!d) { toast('🔇 ' + T('noVoice')); Screens.settings(); }
   },
   quit() { this.active = false; Voice.stop(); const l = this.cfg.lvl; if (l.chapter && !l.isFinal) Screens.station(l.chapter); else Screens.map(); },
   finish(completed) {
@@ -629,9 +689,10 @@ const Play = {
     const p = P(); const cfg = this.cfg; const l = cfg.lvl; const key = l.key;
     p.stats.time += Math.round((Date.now() - this.t0) / 1000);
     const total = cfg.tasks.length;
-    let stars = this.mistakes <= 1 ? 3 : this.mistakes <= 3 ? 2 : 1;
+    const ratio = this.firstTry / Math.max(1, total);
+    let stars = ratio >= .9 ? 3 : ratio >= .65 ? 2 : 1;
     const boss = cfg.mode === 'boss';
-    const win = boss ? completed && this.hearts > 0 : true;
+    const win = boss ? completed && !this.helped : true;
     const rewards = [];
     let xp = this.xp;
     if (cfg.mode === 'mistakes') {
@@ -647,16 +708,16 @@ const Play = {
       addCoins(bonus); this.coins += bonus; xp += boss ? 150 : 30 + stars * 10;
       if (boss) rewards.push(h('div.rw', '🏆 ' + tr(l.title)));
       if (l.isFinal) rewards.push(h('div.rw', '🎓 ' + T('finalTest')));
-    } else { const st = p.lessons[key] || (p.lessons[key] = { stars: 0, plays: 0 }); st.plays = (st.plays || 0) + 1; }
+    } else { const st = p.lessons[key] || (p.lessons[key] = { stars: 0, plays: 0 }); st.plays = (st.plays || 0) + 1; addCoins(30); this.coins += 30; }
     addXP(xp);
     save();
     checkBadges().forEach(b => rewards.push(h('div.rw', b.e + ' ' + tr(b.n))));
     const idx = LEVELS.indexOf(l); const nxt = LEVELS[idx + 1];
     Screens.results({
-      lvl: l, boss, win: boss ? win : undefined, stars, coins: this.coins, xp, correct: this.correct, total, mistakes: this.mistakes, rewards,
+      lvl: l, boss, win: boss ? win : undefined, stars, coins: this.coins, xp, correct: this.correct, firstTry: this.firstTry, total, mistakes: this.mistakes, rewards,
       again: () => l.key === 'mistakes' ? startMistakes() : boss ? bossIntro(l) : startLesson(l),
-      next: win && nxt && cfg.mode !== 'mistakes' ? () => { if (nxt.isBoss) { Screens.station(l.chapter); setTimeout(() => bossIntro(nxt), 200); } else if (nxt.chapter !== l.chapter && l.chapter) { Screens.station(nxt.chapter); } else startLesson(nxt); } : null,
-      back: () => (l.chapter ? Screens.station(l.chapter) : Screens.map()),
+      next: win && nxt && cfg.mode !== 'mistakes' ? () => { if (nxt.isFinal) { Screens.map(2); setTimeout(() => bossIntro(nxt), 400); } else if (nxt.isBoss) { Screens.station(l.chapter || nxt.chapter); setTimeout(() => bossIntro(nxt), 300); } else if (nxt.chapter !== l.chapter && l.chapter) { Screens.station(nxt.chapter); } else startLesson(nxt); } : null,
+      back: () => (l.chapter && !l.isFinal ? Screens.station(l.chapter) : Screens.map()),
     });
   },
 };
@@ -672,7 +733,8 @@ function onLogin(isNew) {
 window.addEventListener('DOMContentLoaded', () => {
   Store.load(); I18N.lang = Store.data.settings.lang || 'uz'; document.documentElement.lang = I18N.lang;
   Snd.on = Store.data.settings.sound !== false; Voice.on = Store.data.settings.voice !== false; Music.setOn(Store.data.settings.bgm !== false); Music.stop(true);
-  Voice.init(); buildLevels();
+  Voice.init(); buildLevels(); applyCalm();
+  setTimeout(() => { try { if ((typeof Stage3D !== 'undefined')) Stage3D.bake(); } catch (e) { } }, 0);
   document.addEventListener('pointerdown', () => { Snd.init(); if (Music.on && !Music._started) { Music._started = true; const c = Screens.current; Music.play(Play.active ? (Play.cfg.mode === 'boss' ? 'boss' : 'play') : 'map'); } }, { once: true });
   if (Store.data.current && P()) onLogin(); else Screens.profiles();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });

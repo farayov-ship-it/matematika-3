@@ -222,14 +222,14 @@ const Screens = {
         h('div.grow'),
         h('div.partseg', [1, 2].map(n => h('button' + (n === part ? '.on' : ''), { onclick: () => { Snd.click(); this.map(n); } }, n === 1 ? tr(L('I chorak', 'I четверть')) : tr(L('II chorak', 'II четверть'))))),
         h('div.grow'),
-        h('div.hudr', coinChip(p), icBtn('gear', () => Screens.settings(), T('settings')))),
+        h('div.hudr', p.streak > 1 ? h('div.chip.streak', '🔥 ', h('b', String(p.streak))) : null, coinChip(p), icBtn('gear', () => Screens.settings(), T('settings')))),
       giftReady ? h('div.chestbtn', h('button.btn.ready', { onclick: () => dailyGift(true), title: T('dailyGift'), 'aria-label': T('dailyGift') }, '🎁')) : null,
       h('div.mapmascot', mascot(phrase.text, 'happy')),
       h('div.mapbottom',
         h('div.gbtns',
-          h('div.gbtn', icBtn('album', () => this.collection(), T('collection')), h('span.t', T('collection'))),
-          h('div.gbtn', icBtn('games', () => this.arcade(), T('gamesBtn')), h('span.t', T('gamesBtn'))),
-          h('div.gbtn', icBtn('shop', () => this.shop(), T('shop')), h('span.t', T('shop')))),
+          h('div.gbtn', h('button.btn.round', { onclick: () => { Snd.click(); this.collection(); }, 'aria-label': T('collection') }, '🏆'), h('span.t', T('collection'))),
+          h('div.gbtn', h('button.btn.round', { onclick: () => { Snd.click(); this.arcade(); }, 'aria-label': T('gamesBtn') }, '🎮'), h('span.t', T('gamesBtn'))),
+          h('div.gbtn', h('button.btn.round', { onclick: () => { Snd.click(); this.shop(); }, 'aria-label': T('shop') }, '🛍️'), h('span.t', T('shop')))),
         h('button.btn.cta', { onclick: () => { Snd.click(); if (nxt) { if (nxt.isBoss && !nxt.isFinal) { this.station(nxt.chapter); setTimeout(() => bossIntro(nxt), 250); } else playLevel(nxt); } else if (cur) this.station(cur); }, html: `<span class="play">${icon('play')}</span><span><b>${T('continueBtn')}</b><small>${esc(ctaSub)}</small></span>` })));
     if (window.THREE) {
       try { World3D.mount(ww, { part, states, current: curId, trainColor: null, onPick: pickSt }); }

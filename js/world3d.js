@@ -40,8 +40,8 @@ const World3D = (() => {
     if (y > 5) return c.set('#9C8A74');
     const green = Math.max(0, 1 - Math.min(...Object.values(POS).map(([sx, sz]) => Math.hypot(x - sx, z - sz))) / 16);
     const river = Math.max(riverNear(x, z, RIV1), riverNear(x, z, RIV2));
-    const sand = new T.Color(x < -12 ? '#E2B977' : '#DDBE86');
-    const g = new T.Color('#7FB55A').lerp(new T.Color('#5FA04E'), fbm(x * .2, z * .2));
+    const sand = new T.Color(x < -12 ? '#F2D28E' : '#EBD39A');
+    const g = new T.Color('#8BD45A').lerp(new T.Color('#6CC24A'), fbm(x * .2, z * .2));
     c.copy(sand).lerp(g, Math.min(1, green * 1.2 + river));
     if (y > 3) c.lerp(new T.Color('#9C9A6E'), .5);
     return c;
@@ -74,7 +74,7 @@ const World3D = (() => {
   }
   function trees() {
     const trunk = new T.CylinderGeometry(.12, .16, .8, 5), crown = new T.ConeGeometry(.75, 1.8, 6), round = new T.IcosahedronGeometry(.75, 0);
-    const N = 160; const im1 = new T.InstancedMesh(trunk, mat('#7a5230'), N), im2 = new T.InstancedMesh(crown, mat('#2F7A45'), N / 2), im3 = new T.InstancedMesh(round, mat('#4F9A44'), N / 2);
+    const N = 160; const im1 = new T.InstancedMesh(trunk, mat('#7a5230'), N), im2 = new T.InstancedMesh(crown, mat('#3E9E4A'), N / 2), im3 = new T.InstancedMesh(round, mat('#5DBB4A'), N / 2);
     const d = new T.Object3D(); let a = 0, b = 0, c = 0, tries = 0;
     while (a < N && tries < 8000) {
       tries++; const x = (Math.random() - .5) * RX * 2, z = (Math.random() - .5) * RZ * 2; const y = height(x, z);
@@ -251,8 +251,8 @@ const World3D = (() => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.shadowMap.enabled = false;
     renderer.toneMapping = T.NeutralToneMapping || T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.outputColorSpace = T.SRGBColorSpace;
     scene = new T.Scene();
-    const sky = document.createElement('canvas'); sky.width = 4; sky.height = 256; const sc = sky.getContext('2d'); const gr = sc.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#4E9FD8'); gr.addColorStop(.5, '#7CC6F0'); gr.addColorStop(1, '#FDE8C4'); sc.fillStyle = gr; sc.fillRect(0, 0, 4, 256);
-    const st = new T.CanvasTexture(sky); st.colorSpace = T.SRGBColorSpace; scene.background = st; scene.fog = new T.Fog('#CDEEFF', 170, 360);
+    const sky = document.createElement('canvas'); sky.width = 4; sky.height = 256; const sc = sky.getContext('2d'); const gr = sc.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#3FA2F2'); gr.addColorStop(.5, '#8FD0FF'); gr.addColorStop(1, '#E6F6FF'); sc.fillStyle = gr; sc.fillRect(0, 0, 4, 256);
+    const st = new T.CanvasTexture(sky); st.colorSpace = T.SRGBColorSpace; scene.background = st; scene.fog = new T.Fog('#D6F0FF', 170, 360);
     camera = new T.PerspectiveCamera(30, 1, .5, 900); camera.position.set(0, 95, 95);
     scene.add(new T.HemisphereLight('#BFE9FF', '#E8B07A', 1.6)); const rimL = new T.DirectionalLight('#7FD7FF', .9); rimL.position.set(70, 40, -80); scene.add(rimL);
     const sun = new T.DirectionalLight('#FFE2B0', 2.6); sun.position.set(-60, 90, 40);

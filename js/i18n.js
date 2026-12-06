@@ -60,6 +60,7 @@ const UI = {
   remainder: { uz: 'qoldiq', ru: 'остаток' },
   hours: { uz: 'soat', ru: 'ч' },
   minutes: { uz: 'minut', ru: 'мин' },
+  pickAll: { uz: 'Mos keladiganlarning hammasini belgilang', ru: 'Отметь все подходящие' },
   aidBtn: { uz: 'Chizma', ru: 'Схема' },
   knownW: { uz: 'Ma’lum', ru: 'Известно' },
   askedW: { uz: 'Savol', ru: 'Вопрос' },

@@ -2,7 +2,7 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const el = () => ({ classList: { add() {}, remove() {}, toggle() {} }, append() {}, setAttribute() {}, addEventListener() {}, style: {} });
 const ctx = vm.createContext({ console, document: { addEventListener() {}, querySelector() {}, createElement: el }, window: {}, Node: function () {}, navigator: {}, location: { protocol: 'file:' }, localStorage: { getItem() { return null; }, setItem() {} }, Math, JSON, Date, setTimeout, clearTimeout, setInterval });
-for (const f of ['core', 'i18n', 'visuals', 'gen', 'widgets', 'content1', 'content2'])
+for (const f of ['core', 'i18n', 'visuals', 'gen', 'widgets', 'content1', 'content2', 'content3'])
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace(/^const /gm, 'var ').replace(/^let /gm, 'var '), ctx, { filename: f });
 vm.runInContext(`
 let errors = 0, n = 0, words = [];
@@ -30,8 +30,11 @@ function checkTask(t, where) {
     case 'qr': { const [x, y] = normExpr(t.expr || (t.a[0] + '')).replace(/\\s/g, '').split('/').map(Number); if (t.expr && (Math.floor(x / y) !== t.a[0] || x % y !== t.a[1])) bad(where, 'qr'); break; }
     case 'time': if (t.a[1] > 59) bad(where, 'time'); break;
     case 'order': if (t.lw) words.push(t.items.slice().sort((a, b) => t.dir === 'desc' ? b - a : a - b).map(v => t.lw.find(x => x[1] === v)[0]).join('')); break;
+    case 'pick': if (!Array.isArray(t.ok) || !t.ok.length || t.ok.some(i => i < 0 || i >= t.items.length) || new Set(t.ok).size !== t.ok.length) bad(where, 'pick ok'); break;
     default: bad(where, 'unknown type ' + t.type);
   }
+  if (t.vis && typeof VIS[t.vis.k] !== 'function') bad(where, 'vis kind ' + t.vis.k);
+  if (t.skill && typeof SKILLS !== 'undefined' && !SKILLS[t.skill]) bad(where, 'skill ' + t.skill);
   ['q', 'hint', 'unit'].forEach(k => { if (t[k] && typeof t[k] === 'object' && (!t[k].uz || !t[k].ru)) bad(where, 'missing translation ' + k); });
 }
 CHAPTERS.forEach(c => {

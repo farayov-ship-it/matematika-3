@@ -121,6 +121,37 @@ const VIS = {
     return h('div.vis.scale', h('div.pan', left), h('div.beam', '⚖️'), h('div.pan', right));
   },
 };
+/* ---- v8: qo‘shimcha ko‘rgazmalar ---- */
+/* rangli doirachalardagi sonlar: list = [[matn, rang]] */
+VIS.nums = ({ list, shape = 'c' }) => h('div.vis.numsrow', list.map(x => { const [t, c] = Array.isArray(x) ? x : [x, '#3EA6F5']; return h('span.numdot' + (shape === 's' ? '.sq' : ''), { style: { background: c } }, typeof t === 'number' ? fmt(t) : t); }));
+/* katakli maydon: rows = ['..AA.', ...], harf = rang kaliti */
+VIS.grid = ({ rows, colors = {}, cell = 26, label }) => {
+  const pal = { A: '#3EA6F5', B: '#7ED957', C: '#FF6FA8', D: '#FFB21E', E: '#9B5CF6', F: '#FF8A4C', ...colors };
+  const lists = Array.isArray(rows[0]) ? rows : [rows];
+  return h('div.vis.gridrow', lists.map((rws, gi) => { const w = Math.max(...rws.map(r => r.length)), hh = rws.length; let s = '';
+    rws.forEach((r, y) => [...r.padEnd(w, '.')].forEach((ch, x) => { s += `<rect x="${x * cell + 1}" y="${y * cell + 1}" width="${cell}" height="${cell}" fill="${pal[ch] || '#fff'}" stroke="#C9D3E2" stroke-width="1"/>`; }));
+    return h('div.gridbox', { html: `<svg viewBox="0 0 ${w * cell + 2} ${hh * cell + 2}" style="width:${Math.min(w * cell, 300)}px">${s}</svg>` + (label && label[gi] ? `<small>${esc(typeof label[gi] === 'string' ? label[gi] : tr(label[gi]))}</small>` : '') }); }));
+};
+/* amallar zanjiri: start, ops = ['· 6', ': 4', ...] */
+VIS.chain = ({ start, ops, end = '?' }) => h('div.vis.chain', h('span.chbox.st', typeof start === 'number' ? fmt(start) : start), ops.map(o => [h('span.charrow', h('small', o), h('i', '→')), h('span.chbox.mid', '')]).flat().slice(0, -1), h('span.chbox.en', end));
+/* erkin SVG chizma */
+VIS.svg = ({ s, w = 420, hh = 160, mw = 440 }) => h('div.vis', { html: `<svg viewBox="0 0 ${w} ${hh}" style="width:100%;max-width:${mw}px">${s}</svg>` });
+/* sxema: kesma bo‘laklari va qavs. parts=[[yorliq, uzunlik, rang?]], total=yorliq */
+VIS.scheme = ({ rows, brace }) => { let y = 28, s = ''; const C = ['#3EA6F5', '#7ED957', '#FFB21E', '#FF6FA8', '#9B5CF6']; const mx = Math.max(...rows.map(r => r.parts.reduce((a, p) => a + p[1], 0)));
+  rows.forEach((r, ri) => { let x = 110; s += `<text x="100" y="${y + 20}" text-anchor="end" class="cn">${esc(tr(r.name || ''))}</text>`; r.parts.forEach((p, pi) => { const w = 250 * p[1] / mx; s += `<rect x="${x}" y="${y}" width="${w}" height="28" rx="8" fill="${p[2] || C[(ri + pi) % 5]}"/><text x="${x + w / 2}" y="${y + 20}" text-anchor="middle" class="lbl sm" style="fill:#fff">${esc(typeof p[0] === 'object' ? tr(p[0]) : String(p[0]))}</text>`; x += w + 2; }); y += 44; });
+  if (brace) s += `<path d="M372 26 q12 0 12 12 V${(y - 16) / 2 + 2} q0 8 8 8 q-8 0 -8 8 V${y - 28} q0 12 -12 12" fill="none" stroke="#9B5CF6" stroke-width="3"/><text x="398" y="${(y - 16) / 2 + 22}" class="lbl" style="fill:#7A3FE0">${esc(typeof brace === 'object' ? tr(brace) : String(brace))}</text>`;
+  return h('div.vis', { html: `<svg viewBox="0 0 460 ${y}" style="width:100%;max-width:480px">${s}</svg>` }); };
+/* tarozi: chap va o‘ng pallalar (matnlar ro‘yxati) */
+VIS.balance = ({ left, right }) => { const it = (arr, x0) => arr.map((t, i) => `<g transform="translate(${x0 + i * 46},0)"><rect x="-20" y="46" width="40" height="32" rx="8" fill="${String(t).includes('?') ? '#9B5CF6' : '#FFB21E'}"/><text x="0" y="68" text-anchor="middle" class="lbl sm" style="fill:#fff">${esc(String(t))}</text></g>`).join('');
+  const lw = left.length * 46, rw = right.length * 46;
+  return h('div.vis', { html: `<svg viewBox="0 0 440 150" style="width:100%;max-width:440px"><rect x="212" y="60" width="16" height="70" fill="#6B7A99"/><rect x="170" y="126" width="100" height="12" rx="6" fill="#6B7A99"/><rect x="30" y="80" width="380" height="8" rx="4" fill="#24304A"/><path d="M40 88 h150 l-16 14 h-118z M250 88 h150 l-16 14 h-118z" fill="#C9D3E2"/>${it(left, 115 - lw / 2 + 23)}${it(right, 325 - rw / 2 + 23)}</svg>` }); };
+/* o‘qli ustunli diagramma: data=[[yorliq, qiymat]], step, max — qiymatlar yozilmaydi, o‘qdan o‘qiladi */
+VIS.chart = ({ data, step = 5, max, unit }) => { const mx = max || Math.ceil(Math.max(...data.map(d => d[1])) / step) * step; const off = mx >= 10000 ? 24 : 0, nt = Math.round(mx / step), H = 170, W = 70 + off + data.length * 78, y = v => 14 + H - H * v / mx; let s = '';
+  for (let v = 0; v <= mx; v += step) s += `<line x1="${46 + off}" x2="${W - 6}" y1="${y(v)}" y2="${y(v)}" stroke="#DDE5EF" stroke-width="1.5"/>` + (nt > 9 && Math.round(v / step) % 2 ? '' : `<text x="${40 + off}" y="${y(v) + 5}" text-anchor="end" class="cn" style="font-size:12px">${fmt(v)}</text>`);
+  const C = ['#3EA6F5', '#FF6FA8', '#FFB21E', '#7ED957', '#9B5CF6', '#FF8A4C'];
+  data.forEach(([lab, v], k) => { const x = 62 + off + k * 78; s += `<rect x="${x}" y="${y(v)}" width="46" height="${H * v / mx}" rx="6" fill="${C[k % 6]}"/><text x="${x + 23}" y="${H + 32}" text-anchor="middle" class="cn" style="font-size:13px">${esc(tr(lab))}</text>`; });
+  if (unit) s += `<text x="4" y="10" class="cn" style="font-size:12px">${esc(tr(unit))}</text>`;
+  return h('div.vis', { html: `<svg viewBox="0 0 ${W} ${H + 42}" style="width:100%;max-width:${Math.min(W * 1.15, 560)}px">${s}</svg>` }); };
 function makeVis(spec) {
   if (!spec) return null;
   if (spec instanceof Node) return spec;

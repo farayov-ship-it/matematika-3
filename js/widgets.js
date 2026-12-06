@@ -127,6 +127,21 @@ W.choice = (task, root) => {
   };
 };
 
+/* bir nechtasini tanlash: items, ok = to‘g‘ri indekslar */
+W.pick = (task, root) => {
+  root.append(promptBox(task));
+  const vis = makeVis(task.vis); if (vis) root.append(vis);
+  const box = h('div.picks'); const sel = new Set();
+  const btns = task.items.map((it, k) => { const b = h('button.pickb', { onclick: () => { if (b.disabled) return; Snd.key(); sel.has(k) ? sel.delete(k) : sel.add(k); b.classList.toggle('on', sel.has(k)); b.classList.remove('bad'); okb.classList.toggle('dis', sel.size === 0); } }, typeof it === 'number' ? fmt(it) : tr(it)); box.append(b); return b; });
+  const okb = h('button.btn.big.go.dis.pickok', { onclick: () => { if (sel.size === 0) return; const want = new Set(task.ok); const ok = sel.size === want.size && [...sel].every(k => want.has(k)); btns.forEach((b, k) => { b.classList.remove('bad', 'good'); if (sel.has(k)) b.classList.add(want.has(k) ? 'good' : 'bad'); }); if (!ok) setTimeout(() => btns.forEach((b, k) => { if (b.classList.contains('bad')) { b.classList.remove('on'); sel.delete(k); } }), 500); Play.submit(ok, box); } }, '✔ ' + T('check'));
+  root.append(h('div.tip', T('pickAll')), box, h('div.center', okb));
+  return {
+    keypad: false,
+    reveal() { btns.forEach((b, k) => { b.disabled = true; b.classList.remove('bad', 'on', 'good'); if (task.ok.includes(k)) b.classList.add('shown'); }); okb.remove(); },
+    answerText: () => task.ok.map(k => { const it = task.items[k]; return typeof it === 'number' ? fmt(it) : tr(it); }).join(', '),
+  };
+};
+
 /* tap numbers in order */
 W.order = (task, root) => {
   root.append(promptBox(task, task.dir === 'desc' ? 'tapOrderDesc' : 'tapOrderAsc'));

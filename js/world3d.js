@@ -104,7 +104,7 @@ const World3D = (() => {
     birds.forEach(b => {
       const u = b.userData, k = u.flock ? -1 : 1, R = u.flock ? 55 : 75, sp = u.flock ? .11 : .08;
       const a = t * sp * k + u.flock * 2.5, cx = Math.cos(a) * R, cz = Math.sin(a) * R * .65;
-      b.position.set(cx + u.off.x, 34 + u.flock * 6 + u.off.y + Math.sin(t + u.ph) * 1.2, cz + u.off.z);
+      b.position.set(cx + u.off.x, 19 + u.flock * 4 + u.off.y + Math.sin(t + u.ph) * 1.2, cz + u.off.z);
       b.rotation.y = -a * k + (k > 0 ? Math.PI : 0);
       const f = Math.sin(t * 9 + u.ph) * .7; u.l.rotation.z = f; u.r.rotation.z = -f;
     });

@@ -759,3 +759,47 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 /* tinch rejim: cheksiz harakatlarni to‘xtatamiz */
 .calm .mimg, .calm .gbtn .btn, .calm .cta .play, .calm .node .disc, .calm .ribbon .tr, .calm .bs.on, .calm .btn.big.go, .calm .star { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .mimg, .gbtn .btn, .cta .play, .node .disc, .ribbon .tr, .cloud, .btn.big.go { animation: none !important; } }
+
+/* ===================== v6: rasmli avatarlar, kunlik vazifalar, yangi bekat ===================== */
+.ava.haskid .em, .avabtn svg, .sie svg { line-height: 0; }
+.ava.haskid .em svg { width: 44px; height: 44px; display: block; }
+.ava.big.haskid .em svg { width: 104px; height: 104px; }
+.avabtn { padding: 4px; } .avabtn svg { width: 64px; height: 64px; }
+.sie svg { width: 72px; height: 72px; }
+.kid .eyes { transform-origin: 60px 62px; animation: kidBlink 4.2s infinite; }
+@keyframes kidBlink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+.calm .kid .eyes { animation: none; }
+
+/* kunlik vazifalar tugmasi va oynasi */
+.questbtn { position: absolute; left: 14px; top: calc(max(12px, env(safe-area-inset-top)) + 74px); z-index: 5; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 8px; background: #fff; border-radius: 20px; padding: 8px 14px 10px 10px; box-shadow: var(--sh); font-family: var(--f-display); text-align: left; min-width: 190px; }
+.questbtn .qi { grid-row: span 2; font-size: 30px; animation: floaty 3s ease-in-out infinite; }
+.questbtn .qt { font-weight: 900; font-size: 15px; color: var(--ink); } .questbtn b { color: var(--purple-dk); font-size: 16px; }
+.questbtn .qtrack { grid-column: 2 / 4; height: 8px; border-radius: 6px; background: var(--ganch-2); overflow: hidden; }
+.questbtn .qfill { display: block; height: 100%; background: linear-gradient(90deg, var(--purple), var(--pink)); border-radius: 6px; transition: width .6s var(--e-out); }
+.questbtn.ready { animation: wiggle 1.2s ease-in-out infinite; background: var(--zafaron-lt); }
+.chestbtn { top: calc(max(12px, env(safe-area-inset-top)) + 150px); left: 14px; right: auto; }
+.quests h2 { text-align: center; margin-top: 0; } .quests .note { margin: 0 0 14px; }
+.qcard { display: flex; align-items: center; gap: 12px; background: var(--ganch); border-radius: 20px; padding: 12px 14px; margin: 10px 0; }
+.qcard.done { background: var(--ok-lt); }
+.qe { width: 52px; height: 52px; border-radius: 16px; background: #fff; display: grid; place-items: center; font-size: 28px; box-shadow: var(--sh); flex: none; }
+.qbody { flex: 1; min-width: 0; } .qbody b { display: block; font-size: 16px; } .qbody small { color: var(--ink-2); font-weight: 800; }
+.qbar { height: 10px; border-radius: 6px; background: #fff; margin: 6px 0 2px; overflow: hidden; } .qbar div { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--firuza), var(--purple)); }
+.qcard.done .qbar div { background: linear-gradient(90deg, var(--ok-mid), var(--ok)); }
+.qcheck { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--ok); font-weight: 900; font-size: 20px; flex: none; }
+.qcard.done .qcheck { background: var(--ok); color: #fff; animation: okpop .5s var(--e-reward); }
+.qchest { text-align: center; margin-top: 16px; padding: 14px; border-radius: 22px; background: linear-gradient(#FFF5D1, #FFE9A8); }
+.qchest .qce { font-size: 64px; } .qchest.ready .qce { animation: wiggle 1s ease-in-out infinite; }
+.qchest small { display: block; color: #8A6400; font-weight: 800; }
+.combochip { color: var(--orange); animation: flame 1s ease-in-out infinite; }
+@media (max-width: 700px) { .questbtn { min-width: 0; padding: 6px 10px 8px 8px; } .questbtn .qt { display: none; } .questbtn .qtrack { grid-column: 2 / 4; width: 44px; } }
+
+/* yangi bekat bayrami */
+.newst { text-align: center; position: relative; overflow: hidden; margin: -26px; padding: 30px 26px 26px; border-radius: 30px; background: linear-gradient(180deg, color-mix(in srgb, var(--sc) 30%, #fff), #fff 55%); }
+.nsrays { position: absolute; left: 50%; top: 90px; width: 520px; height: 520px; margin: -260px 0 0 -260px; background: repeating-conic-gradient(color-mix(in srgb, var(--sc) 22%, transparent) 0 10deg, transparent 10deg 20deg); border-radius: 50%; animation: spin 30s linear infinite; z-index: 0; }
+.newst > *:not(.nsrays) { position: relative; z-index: 1; }
+.nsbadge { width: 120px; height: 120px; margin: 0 auto; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 66px; box-shadow: 0 10px 0 color-mix(in srgb, var(--sc) 70%, #000), var(--shl); animation: nsPop .9s var(--e-reward) both; }
+@keyframes nsPop { from { scale: 0; rotate: -40deg; } }
+.nstag { display: inline-block; margin-top: 14px; background: var(--sc); color: #fff; padding: 4px 14px; border-radius: 999px; font-weight: 900; }
+.newst h2 { font-size: 40px; margin: 8px 0 0; color: var(--ink); } .newst p { font-weight: 800; color: var(--ink-2); margin: 4px 0 10px; }
+.newst .mascot { text-align: left; }
+@media (max-width: 700px) { .cta { padding: 8px 12px 8px 8px; gap: 8px; } .cta b { font-size: 18px; white-space: nowrap; } .cta .play { width: 44px; height: 44px; } .cta small { max-width: 130px; } .gbtns { gap: 8px; } .gbtn .btn { width: 50px; height: 50px; font-size: 22px; } }

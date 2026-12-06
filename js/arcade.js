@@ -28,6 +28,7 @@ const Arcade = {
     this.timer = setInterval(() => { left--; if (tEl()) tEl().textContent = left; if (left <= 5 && left > 0) Snd.tone(880, .05, 'square', .05); if (left <= 0) { this.stop(); onEnd(); } }, 1000);
   },
   over(key, score) {
+    quest('arcade', 1);
     const p = P(); const prev = p.best[key] || 0; const rec = score > prev; if (rec) p.best[key] = score; else if (!(key in p.best)) p.best[key] = score;
     const coins = Math.min(80, score * 2); addCoins(coins); p.stats.time += 60; save(); checkBadges();
     Snd.win(); if (rec) FX.confetti(140);

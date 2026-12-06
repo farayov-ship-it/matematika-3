@@ -3,7 +3,8 @@
 
 /* ================= catalogue ================= */
 const AVATARS = [
-  { id: 'a1', e: '🧒', p: 0 }, { id: 'a2', e: '👧', p: 0 }, { id: 'a3', e: '👦', p: 0 }, { id: 'a4', e: '🧑‍🎓', p: 0 },
+  { id: 'a1', kid: 1, p: 0 }, { id: 'a2', kid: 1, p: 0 }, { id: 'a3', kid: 1, p: 0 }, { id: 'a4', kid: 1, p: 0 },
+  { id: 'k5', kid: 1, p: 60 }, { id: 'k6', kid: 1, p: 60 }, { id: 'k7', kid: 1, p: 90 }, { id: 'k8', kid: 1, p: 90 },
   { id: 'a5', e: '🐫', p: 60 }, { id: 'a6', e: '🦌', p: 80 }, { id: 'a7', e: '🐻‍❄️', p: 100 }, { id: 'a8', e: '🦅', p: 120 },
   { id: 'a9', e: '🐆', p: 150 }, { id: 'a10', e: '🦊', p: 150 }, { id: 'a11', e: '🐢', p: 180 }, { id: 'a12', e: '🦉', p: 200 },
   { id: 'a13', e: '🐉', p: 400 }, { id: 'a14', e: '🦄', p: 500 }, { id: 'a15', e: '🤖', p: 350 }, { id: 'a16', e: '🧙', p: 600 },
@@ -67,7 +68,7 @@ function rankOf(xp) { let r = RANKS[0], i = 0; RANKS.forEach((x, k) => { if (xp 
 function avatarHTML(p, big) {
   const a = AVATARS.find(x => x.id === p.avatar) || AVATARS[0]; const hat = HATS.find(x => x.id === p.hat);
   const r = rankOf(p.xp); const pct = r.to > r.from ? Math.round(100 * (p.xp - r.from) / (r.to - r.from)) : 100;
-  return `<span class="ava${big ? ' big' : ''}" style="--xp:${pct}"><span class="em">${a.e}</span>${hat && hat.e ? `<span class="hat">${hat.e}</span>` : ''}</span>`;
+  return `<span class="ava${big ? ' big' : ''}${a.kid ? ' haskid' : ''}" style="--xp:${pct}"><span class="em">${a.kid ? kidSVG(a.id) : a.e}</span>${hat && hat.e ? `<span class="hat">${hat.e}</span>` : ''}</span>`;
 }
 
 /* ordered list of all levels for unlocking */
@@ -174,7 +175,7 @@ const Screens = {
   newPlayer() {
     let ava = 'a1', name = '', teacher = false;
     const inp = h('input.nameinp', { maxlength: 16, placeholder: T('yourName'), oninput: e => name = e.target.value });
-    const grid = h('div.avagrid', AVATARS.filter(a => a.p === 0).concat(AVATARS.filter(a => a.id === 'a5')).map(a => h('button.avabtn' + (a.id === ava ? '.on' : ''), { onclick: e => { ava = a.id; $$('.avabtn', grid).forEach(b => b.classList.remove('on')); e.currentTarget.classList.add('on'); Snd.click(); } }, a.e)));
+    const grid = h('div.avagrid', AVATARS.filter(a => a.p === 0).concat(AVATARS.filter(a => a.id === 'a5')).map(a => h('button.avabtn' + (a.id === ava ? '.on' : ''), { onclick: e => { ava = a.id; $$('.avabtn', grid).forEach(b => b.classList.remove('on')); e.currentTarget.classList.add('on'); Snd.click(); }, html: a.kid ? kidSVG(a.id) : a.e })));
     const m = modal(h('div.newp', h('h2', T('newPlayer')), inp, h('h3', T('pickAvatar')), grid,
       h('label.chk', h('input', { type: 'checkbox', onchange: e => teacher = e.target.checked }), ' ', T('teacherMode')),
       h('button.btn.big.go', {
@@ -225,6 +226,7 @@ const Screens = {
         h('div.partseg', [1, 2].map(n => h('button' + (n === part ? '.on' : ''), { onclick: () => { Snd.click(); this.map(n); } }, n === 1 ? tr(L('I chorak', 'I четверть')) : tr(L('II chorak', 'II четверть'))))),
         h('div.grow'),
         h('div.hudr', p.streak > 1 ? h('div.chip.streak', '🔥 ', h('b', String(p.streak))) : null, coinChip(p), icBtn('gear', () => Screens.settings(), T('settings')))),
+      h('button.questbtn#questBtn', { onclick: () => { Snd.click(); showQuests(); } }, h('span.qi', '🎯'), h('span.qt', T('quests')), h('b', questsDone(p) + '/3'), h('span.qtrack', h('span.qfill', { style: { width: (questsDone(p) / 3 * 100) + '%' } }))),
       giftReady ? h('div.chestbtn', h('button.btn.ready', { onclick: () => dailyGift(true), title: T('dailyGift'), 'aria-label': T('dailyGift') }, '🎁')) : null,
       h('div.mapmascot', mascot(phrase.text, 'happy')),
       h('div.mapbottom',
@@ -239,7 +241,11 @@ const Screens = {
     }
     Anim.stagger($('.mapbottom'), '.gbtn, .cta', 90, 250); Anim.stagger($('.maptop'), '.plate, .partseg, .hudr', 70, 100);
     Music.play('map');
+    p.seenSt = p.seenSt || [];
+    const fresh = cur && !p.seenSt.includes(cur.id) && p.seenSt.length > 0;
+    if (cur && !p.seenSt.includes(cur.id)) { p.seenSt.push(cur.id); save(); }
     if (openCh) setTimeout(() => this.station(openCh), 350);
+    else if (fresh) setTimeout(() => newStationCelebrate(cur), 900);
     else setTimeout(() => speak(phrase.text, 'happy', { voice: phrase.voice }), 700);
   },
 
@@ -326,7 +332,7 @@ const Screens = {
     items.forEach(it => {
       const own = p.owned.includes(it.id), on = p[field] === it.id;
       grid.append(h('div.sitem' + (on ? '.on' : ''),
-        h('div.sie', it.e || '∅'), it.n ? h('div.sin', tr(it.n)) : null,
+        it.kid ? h('div.sie', { html: kidSVG(it.id) }) : h('div.sie', it.e || '∅'), it.n ? h('div.sin', tr(it.n)) : null,
         own ? h('button.btn' + (on ? '.on' : ''), { onclick: () => { p[field] = it.id; save(); Snd.click(); this.shop(tab); } }, on ? '✔ ' + T('wearing') : T('wear'))
           : h('button.btn.buy.sm', {
             onclick: e => {
@@ -444,6 +450,55 @@ function touchStreak(p) {
     p.streak = p.lastDay === yd ? p.streak + 1 : 1; p.lastDay = t; save();
   }
 }
+/* yangi bekat ochilganda bayram */
+function newStationCelebrate(c) {
+  Snd.win(); Music.jingle('win'); FX.confetti(140);
+  const m = modal(h('div.newst', { style: { '--sc': c.color } },
+    h('div.nsrays'), h('div.nsbadge', c.emoji), h('small.nstag', T('newStation')), h('h2', tr(c.city)), h('p', tr(c.title)),
+    mascot(tr(c.intro), 'happy', { sm: true }),
+    h('button.btn.big.go', { onclick: () => { m.close(); Screens.station(c); } }, T('goThere'), ic('next'))));
+  Voice.say(T('newStation') + ' ' + tr(c.city));
+}
+
+/* ================= kunlik vazifalar ================= */
+const QUESTS = {
+  correct: { e: '✅', g: 15, n: L('{0} ta misolni to‘g‘ri yeching', 'Реши верно {0} примеров') },
+  lessons: { e: '📘', g: 2, n: L('{0} ta darsni tugating', 'Пройди {0} урока') },
+  stars3: { e: '⭐', g: 1, n: L('Bitta darsni 3 yulduz bilan tugating', 'Пройди урок на 3 звезды') },
+  combo: { e: '🔥', g: 5, max: true, n: L('{0} ta misolni ketma-ket xatosiz yeching', 'Реши {0} примеров подряд без ошибок') },
+  cipher: { e: '🔐', g: 1, n: L('Sirli so‘zni toping', 'Разгадай тайное слово') },
+  arcade: { e: '🎮', g: 1, n: L('«O‘yinlar» bo‘limida o‘ynang', 'Сыграй в разделе «Игры»') },
+};
+function dailyQuests(p) {
+  const t = today();
+  if (!p.daily || p.daily.day !== t) {
+    let hsh = 0; for (const ch of t + p.id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+    const pool = ['lessons', 'stars3', 'combo', 'cipher', 'arcade'];
+    const a = pool[hsh % pool.length]; const rest = pool.filter(x => x !== a); const b = rest[(hsh >> 5) % rest.length];
+    p.daily = { day: t, q: ['correct', a, b].map(id => ({ id, prog: 0 })), claimed: false }; save();
+  }
+  return p.daily;
+}
+function quest(kind, val = 1, max) {
+  const p = P(); if (!p) return; const d = dailyQuests(p);
+  d.q.forEach(q => {
+    if (q.id !== kind) return; const def = QUESTS[q.id]; if (q.prog >= def.g) return;
+    q.prog = Math.min(def.g, max ? Math.max(q.prog, val) : q.prog + val);
+    if (q.prog >= def.g) { addCoins(20); setTimeout(() => { Snd.coin(); toast(`<span class="tb">${def.e}</span> <b>${T('questDone')}</b><br>${tr(def.n).replace('{0}', def.g)} · +20`, 3200); }, 400); }
+  });
+  save(); updQuestBtn();
+}
+function questsDone(p) { const d = dailyQuests(p); return d.q.filter(q => q.prog >= QUESTS[q.id].g).length; }
+function updQuestBtn() { const b = $('#questBtn'); const p = P(); if (!b || !p) return; const n = questsDone(p); b.querySelector('b').textContent = n + '/3'; b.classList.toggle('ready', n === 3 && !p.daily.claimed); b.querySelector('.qfill').style.width = (n / 3 * 100) + '%'; }
+function showQuests() {
+  const p = P(); const d = dailyQuests(p); const all = questsDone(p) === 3;
+  const m = modal(h('div.quests', h('h2', '🎯 ' + T('quests')), h('p.note', T('questHint')),
+    d.q.map(q => { const def = QUESTS[q.id]; const done = q.prog >= def.g; return h('div.qcard' + (done ? '.done' : ''), h('div.qe', def.e), h('div.qbody', h('b', tr(def.n).replace('{0}', def.g)), h('div.qbar', h('div', { style: { width: (100 * q.prog / def.g) + '%' } })), h('small', `${q.prog}/${def.g} · +20`)), h('div.qcheck', done ? '✓' : '')); }),
+    h('div.qchest' + (all && !d.claimed ? '.ready' : d.claimed ? '.open' : ''), h('div.qce', d.claimed ? '📭' : '🎁'),
+      all && !d.claimed ? h('button.btn.big.go', { onclick: e => { d.claimed = true; addCoins(100); addXP(50); save(); Snd.win(); Music.jingle('win'); FX.confetti(140); Anim.burst(e.currentTarget, 18); e.currentTarget.closest('.qchest').querySelector('.qce').textContent = '🪙'; e.currentTarget.remove(); updQuestBtn(); } }, T('questOpen') + ' · +100') : h('small', d.claimed ? '✓' : T('questLeft').replace('{0}', 3 - questsDone(p))))));
+  Anim.stagger(m, '.qcard', 90, 150);
+}
+
 function dailyGift() {
   const p = P(); const t = today(); touchStreak(p);
   if (p.giftDay === t) return;
@@ -547,7 +602,7 @@ const Play = {
     const keys = !!this.widget.keypad;
     this.dock = h('div.dock', tools, keys ? Keypad(() => this.okPressed()) : null);
     screen('play' + (keys ? '.haskeys' : '.nokeysS') + (boss ? '.bossmode' : ''),
-      h('div.playhud', icBtn('back', () => this.quit(), T('back')), h('div.ptitle', cfg.title, h('small', cfg.sub)), ribbon, coinChip(p)),
+      h('div.playhud', icBtn('back', () => this.quit(), T('back')), h('div.ptitle', cfg.title, h('small', cfg.sub)), ribbon, h('div.chip.combochip#comboChip', { style: { display: this.combo >= 3 ? '' : 'none' } }, '🔥', h('b', '×' + this.combo)), coinChip(p)),
       bossBar,
       h('div.playmain' + (keys ? '' : '.nokeys'), card, this.dock));
     document.body.classList.add('playing'); if (boss) document.body.classList.add('bossbody');
@@ -590,7 +645,7 @@ const Play = {
   },
   /* ko‘p qadamli vidjetlarda (bo‘lish, shifr, tartib) bitta qadam xatosi */
   stepWrong(el) {
-    this.mistakes++; this.stepMist++; this.combo = 0; Snd.bad(); if (el) FX.shake(el);
+    this.mistakes++; this.stepMist++; this.combo = 0; this.updCombo(); Snd.bad(); if (el) FX.shake(el);
     this.say(T('tryAgainStep'), 'think');
     if (this.stepMist === 1) { this.recordSkill(false); this.recordMistake(); }
     if (this.stepMist === 2 && !this.hinted) this.showHint(2);
@@ -603,7 +658,7 @@ const Play = {
       this.locked = true;
       const first = this.attempts === 0 && this.stepMist === 0 && !this.hinted;
       this.correct++; if (first) this.firstTry++;
-      if (first) { this.combo++; p.stats.bestCombo = Math.max(p.stats.bestCombo, this.combo); }
+      if (first) { this.combo++; p.stats.bestCombo = Math.max(p.stats.bestCombo, this.combo); quest('combo', this.combo, true); this.updCombo(); }
       const gain = first ? 5 + Math.min(this.combo, 5) + (t.type === 'cipher' ? 15 : 0) + (t.type === 'ldiv' || t.type === 'col' ? 3 : 0) : 2;
       this.coins += gain; this.xp += first ? 10 : 4; addCoins(gain);
       if (this.stepMist === 0 && this.attempts === 0) this.recordSkill(true);
@@ -613,7 +668,7 @@ const Play = {
       if (boss) { if (window.THREE) Stage3D.setTyping(false); this.bossDamage(); }
       if (this.cfg.mode === 'mistakes') this.fixedIdx.push(this.idx);
       if (t.type === 'cipher' && this.cfg.lvl.key && !this.cfg.lvl.isBoss) {
-        const isNew = !p.cards[this.cfg.lvl.key]; p.cards[this.cfg.lvl.key] = Date.now();
+        const isNew = !p.cards[this.cfg.lvl.key]; p.cards[this.cfg.lvl.key] = Date.now(); quest('cipher', 1);
         save();
         setTimeout(() => { Music.jingle('win'); FX.confetti(90); modal(h('div.factcard', isNew ? h('div.newtag', T('newCard')) : null, h('div.fword', t.letters.map(x => h('span', x))), h('p', tr(t.info))), { onClose: () => { Voice.stop(); this.next(); } }); Voice.say(tr(t.info)); }, 700);
         return;
@@ -621,7 +676,7 @@ const Play = {
       setTimeout(() => this.next(), t.type === 'ldiv' || t.type === 'col' ? 1100 : 900);
     } else {
       const maxTries = this.widget.keypad ? 3 : 2;
-      this.attempts++; this.mistakes++; this.combo = 0; Snd.bad(); if (el) FX.shake(el);
+      this.attempts++; this.mistakes++; this.combo = 0; this.updCombo(); Snd.bad(); if (el) FX.shake(el);
       this.res[this.idx] = false;
       if (this.attempts === 1) { this.recordSkill(false); this.recordMistake(); }
       if (this.attempts >= maxTries) {
@@ -643,7 +698,7 @@ const Play = {
   },
   recordSkill(ok) {
     const p = P(); const sk = this.task.skill || 'word';
-    p.stats.answered++; if (ok) p.stats.correct++;
+    p.stats.answered++; if (ok) { p.stats.correct++; quest('correct', 1); }
     const s = p.stats.skills[sk] || (p.stats.skills[sk] = [0, 0]); s[1]++; if (ok) s[0]++;
   },
   recordMistake() {
@@ -654,7 +709,7 @@ const Play = {
     if (copy.type === 'choice' && copy.a === -1) return;
     p.mistakes.push({ task: copy, at: Date.now() }); if (p.mistakes.length > 60) p.mistakes.shift();
   },
-  updCombo() { },
+  updCombo() { const c = $('#comboChip'); if (!c) return; c.style.display = this.combo >= 3 ? '' : 'none'; if (this.combo >= 3) { c.querySelector('b').textContent = '×' + this.combo; FX.pop(c); } },
   bossDamage() {
     this.bossHP--;
     const upd = () => { const hp = $('#hp'); if (hp) hp.style.width = (100 * Math.max(0, this.bossHP) / this.bossTotal) + '%'; const hn = $('#hpnum'); if (hn) hn.textContent = `${Math.max(0, this.bossHP)}/${this.bossTotal}`; Snd.hit(); };
@@ -713,6 +768,7 @@ const Play = {
       st.last = Date.now();
       const bonus = boss ? (l.isFinal ? 500 : 120) : firstTime ? 20 + stars * 10 : stars * 5;
       addCoins(bonus); this.coins += bonus; xp += boss ? 150 : 30 + stars * 10;
+      if (!boss) { quest('lessons', 1); if (stars === 3) quest('stars3', 1); }
       if (boss) rewards.push(h('div.rw', '🏆 ' + tr(l.title)));
       if (l.isFinal) rewards.push(h('div.rw', '🎓 ' + T('finalTest')));
     } else { const st = p.lessons[key] || (p.lessons[key] = { stars: 0, plays: 0 }); st.plays = (st.plays || 0) + 1; addCoins(30); this.coins += 30; }

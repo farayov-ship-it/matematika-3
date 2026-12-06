@@ -64,7 +64,7 @@ function collectVoiceLines() {
   add(VOICE_WELCOME); VOICE_MISC.forEach(add);
   Object.values(PHRASES).flat().forEach(add);
   Object.values(HINTS).forEach(add);
-  ['compute', 'compare', 'solveEq', 'colCalc', 'longDiv', 'remDiv', 'whatTime', 'tapOrderAsc', 'tapOrderDesc', 'levelDone', 'greatJob', 'bossWin', 'bossLose', 'noMistakes', 'gameOver', 'newRecord', 'chapterDone', 'qDigit'].forEach(k => add(UI[k]));
+  ['tryAgainStep', 'bossHelp', 'bossHelped', 'compute', 'compare', 'solveEq', 'colCalc', 'longDiv', 'remDiv', 'whatTime', 'tapOrderAsc', 'tapOrderDesc', 'levelDone', 'greatJob', 'bossWin', 'bossLose', 'noMistakes', 'gameOver', 'newRecord', 'chapterDone', 'qDigit'].forEach(k => add(UI[k]));
   const addTask = t => {
     if (t.cipherSpec) { add(t.cipherSpec.q); add(t.cipherSpec.info); add(t.cipherSpec.hint); return; }
     add(t.q); add(t.hint); add(t.info);

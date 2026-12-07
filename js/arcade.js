@@ -60,7 +60,7 @@ const Arcade = {
   /* 2. compare race */
   race() {
     let score = 0, pos = 0, task;
-    const track = h('div.track', h('div.rtrain#rtrain', (TRAINS.find(t => t.id === P().train) || TRAINS[0]).e), h('div.flag', '🏁'));
+    const track = h('div.track', h('div.rtrain#rtrain.svgtr', { html: ico((TRAINS.find(t => t.id === P().train) || TRAINS[0]).e, 64) }), h('div.flag', { html: ico('🏁', 46) }));
     const area = h('div.racearea');
     screen('arcadeplay', this.hud('race', T('race')), track, area);
     const nextT = () => {

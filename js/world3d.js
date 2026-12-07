@@ -92,12 +92,12 @@ const World3D = (() => {
   let birds = [];
   function birdsMake() {
     const wingGeo = new T.BufferGeometry(); wingGeo.setAttribute('position', new T.Float32BufferAttribute([0, 0, -.5, 0, 0, .5, 1.8, 0, .1], 3)); wingGeo.computeVertexNormals();
-    const m = new T.MeshBasicMaterial({ color: '#2B3A5C', side: T.DoubleSide });
+    const m = new T.MeshBasicMaterial({ color: '#FDFDFD', side: T.DoubleSide });
     for (let i = 0; i < 9; i++) {
       const b = new T.Group(); const body = new T.Mesh(new T.SphereGeometry(.35, 6, 4), m); body.scale.set(1, .7, 2); b.add(body);
       const l = new T.Mesh(wingGeo, m), r = new T.Mesh(wingGeo, m); r.scale.x = -1; b.add(l, r);
       b.userData = { l, r, ph: Math.random() * 6, off: new T.Vector3((i % 3) * 3 - 3, Math.random() * 2, Math.floor(i / 3) * 3), flock: i < 5 ? 0 : 1 };
-      b.scale.setScalar(1.1); scene.add(b); birds.push(b);
+      b.scale.setScalar(.85); scene.add(b); birds.push(b);
     }
   }
   function birdsTick(t) {
@@ -265,6 +265,66 @@ const World3D = (() => {
   }
 
   /* ---------- init ---------- */
+  /* ---------- mayda detallar: qishloqlar, o‘tovlar, toshlar, gullar, qo‘ylar, shamol tegirmonlari, havo sharlari ---------- */
+  let propsDone = false, balloons = [], mills = [];
+  function props() {
+    if (propsDone || !curve) return; propsDone = true;
+    const rail = []; for (let i = 0; i <= 260; i++) { const p = curve.getPointAt(i / 260); rail.push([p.x, p.z]); }
+    const stP = Object.values(POS);
+    const free = (x, z, rs = 7.5, rr2 = 2.6) => !stP.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < rs) && !rail.some(([rx, rz]) => Math.hypot(x - rx, z - rz) < rr2);
+    const spot = (ok, tries = 400) => { for (let i = 0; i < tries; i++) { const x = (Math.random() - .5) * RX * 1.8, z = (Math.random() - .5) * RZ * 1.8, y = height(x, z); if (y > .6 && y < 5 && ok(x, z, y)) return [x, y, z]; } return null; };
+    const green = (x, z, y) => { const c = colorAt(x, z, y); return c.g >= c.r * .95; };
+    const d = new T.Object3D(), col = new T.Color();
+    /* qishloq uychalari */
+    const HN = 46, wall = new T.InstancedMesh(new T.BoxGeometry(1.5, 1.1, 1.2), mat('#FFF1DC'), HN), roofG = new T.ConeGeometry(1.25, .9, 4); roofG.rotateY(Math.PI / 4);
+    const roof = new T.InstancedMesh(roofG, mat('#ffffff'), HN), door = new T.InstancedMesh(new T.BoxGeometry(.34, .6, .06), mat('#7a5230'), HN); let hn = 0;
+    const roofs = ['#E8553A', '#D9793B', '#3EA6F5', '#C4553A', '#F2A918'];
+    for (let v = 0; v < 11 && hn < HN; v++) {
+      const c = spot((x, z, y) => free(x, z, 10, 4) && y < 3.2); if (!c) continue;
+      const n = 3 + Math.floor(Math.random() * 3);
+      for (let k = 0; k < n && hn < HN; k++) {
+        const x = c[0] + (Math.random() - .5) * 7, z = c[2] + (Math.random() - .5) * 7, y = height(x, z); if (y < .6 || !free(x, z, 8, 2.8)) continue;
+        const ry = Math.random() * 6, sc = .85 + Math.random() * .5;
+        d.rotation.set(0, ry, 0); d.scale.setScalar(sc); d.position.set(x, y + .5 * sc, z); d.updateMatrix(); wall.setMatrixAt(hn, d.matrix);
+        d.position.y = y + 1.5 * sc; d.updateMatrix(); roof.setMatrixAt(hn, d.matrix); roof.setColorAt(hn, col.set(roofs[(v + k) % roofs.length]));
+        d.position.set(x + Math.sin(ry) * .62 * sc, y + .3 * sc, z + Math.cos(ry) * .62 * sc); d.updateMatrix(); door.setMatrixAt(hn, d.matrix); hn++;
+      }
+    }
+    wall.count = roof.count = door.count = hn; if (roof.instanceColor) roof.instanceColor.needsUpdate = true; scene.add(wall, roof, door);
+    /* o‘tovlar (cho‘l tomonda) */
+    const YN = 10, yg = new T.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), yurt = new T.InstancedMesh(yg, mat('#FBF6EA'), YN), band = new T.InstancedMesh(new T.CylinderGeometry(1.02, 1.02, .22, 10), mat('#D1495B'), YN); let yn = 0;
+    for (let k = 0; k < 40 && yn < YN; k++) { const c = spot((x, z, y) => free(x, z, 9, 3.2) && !green(x, z, y) && y < 3); if (!c) break; const sc = .9 + Math.random() * .4; d.rotation.set(0, 0, 0); d.scale.set(sc, sc * .8, sc); d.position.set(c[0], c[1], c[2]); d.updateMatrix(); yurt.setMatrixAt(yn, d.matrix); d.scale.setScalar(sc); d.position.y = c[1] + .22; d.updateMatrix(); band.setMatrixAt(yn, d.matrix); yn++; }
+    yurt.count = band.count = yn; scene.add(yurt, band);
+    /* toshlar */
+    const RN = 70, rock = new T.InstancedMesh(new T.IcosahedronGeometry(.5, 0), mat('#A9A294'), RN); let rn = 0;
+    for (let k = 0; k < RN; k++) { const c = spot((x, z) => free(x, z, 7, 1.8)); if (!c) break; d.rotation.set(Math.random() * 3, Math.random() * 3, 0); d.scale.set(.5 + Math.random() * 1.1, .4 + Math.random() * .6, .5 + Math.random()); d.position.set(c[0], c[1] + .1, c[2]); d.updateMatrix(); rock.setMatrixAt(rn, d.matrix); rock.setColorAt(rn, col.set(Math.random() < .5 ? '#B8B0A0' : '#958C7C')); rn++; }
+    rock.count = rn; if (rock.instanceColor) rock.instanceColor.needsUpdate = true; scene.add(rock);
+    /* gulzorlar */
+    const FN = 420, fl = new T.InstancedMesh(new T.IcosahedronGeometry(.16, 0), new T.MeshBasicMaterial({ color: '#ffffff' }), FN); let fn = 0; const fc = ['#FF5C9A', '#FFC93C', '#ffffff', '#F0453A', '#9B5CF6'];
+    for (let v = 0; v < 34 && fn < FN; v++) { const c = spot((x, z, y) => free(x, z, 7, 1.6) && green(x, z, y)); if (!c) continue; const n = 8 + Math.floor(Math.random() * 8), cc = fc[v % fc.length];
+      for (let k = 0; k < n && fn < FN; k++) { const x = c[0] + (Math.random() - .5) * 4, z = c[2] + (Math.random() - .5) * 4; d.rotation.set(0, 0, 0); d.scale.setScalar(.8 + Math.random() * .8); d.position.set(x, height(x, z) + .16, z); d.updateMatrix(); fl.setMatrixAt(fn, d.matrix); fl.setColorAt(fn, col.set(Math.random() < .75 ? cc : fc[(v + 1) % fc.length])); fn++; } }
+    fl.count = fn; if (fl.instanceColor) fl.instanceColor.needsUpdate = true; scene.add(fl);
+    /* qo‘y podalari */
+    const SN = 40, sb = new T.InstancedMesh(new T.IcosahedronGeometry(.34, 1), mat('#FBF8F0'), SN), shd = new T.InstancedMesh(new T.IcosahedronGeometry(.17, 0), mat('#3A3A46'), SN); let sn = 0;
+    for (let v = 0; v < 7 && sn < SN; v++) { const c = spot((x, z, y) => free(x, z, 8, 2.4) && green(x, z, y) && y < 3.5); if (!c) continue; const n = 4 + Math.floor(Math.random() * 3);
+      for (let k = 0; k < n && sn < SN; k++) { const x = c[0] + (Math.random() - .5) * 4.5, z = c[2] + (Math.random() - .5) * 4.5, y = height(x, z), ry = Math.random() * 6; d.rotation.set(0, ry, 0); d.scale.set(1.25, .95, .95); d.position.set(x, y + .36, z); d.updateMatrix(); sb.setMatrixAt(sn, d.matrix); d.scale.setScalar(1); d.position.set(x + Math.cos(ry) * .42, y + .46, z - Math.sin(ry) * .42); d.updateMatrix(); shd.setMatrixAt(sn, d.matrix); sn++; } }
+    sb.count = shd.count = sn; scene.add(sb, shd);
+    /* shamol tegirmonlari */
+    for (let k = 0; k < 3; k++) { const c = spot((x, z, y) => free(x, z, 11, 4) && y > 1.2 && y < 4.5); if (!c) continue; const g = new T.Group();
+      const body = new T.Mesh(new T.CylinderGeometry(.55, .9, 3.2, 8), mat('#F4E7C6')); body.position.y = 1.6; const cap = new T.Mesh(new T.ConeGeometry(.75, .9, 8), mat('#C4553A')); cap.position.y = 3.65;
+      const hub = new T.Group(); hub.position.set(0, 3.1, .7); for (let b = 0; b < 4; b++) { const bl = new T.Mesh(new T.BoxGeometry(.34, 2.3, .06), mat('#fffaf0')); bl.position.y = 1.15; const arm = new T.Group(); arm.add(bl); arm.rotation.z = b * Math.PI / 2; hub.add(arm); }
+      g.add(body, cap, hub); g.position.set(c[0], c[1], c[2]); g.rotation.y = Math.random() * 6; scene.add(g); mills.push(hub); }
+    /* havo sharlari */
+    [['#F0453A', '#FFC93C'], ['#3EA6F5', '#ffffff'], ['#9B5CF6', '#FF8FC0'], ['#4CB944', '#FFC93C']].forEach(([c1, c2], k) => { const g = new T.Group();
+      for (let sgm = 0; sgm < 8; sgm++) { const gs = new T.SphereGeometry(2.2, 4, 10, sgm * Math.PI / 4, Math.PI / 4); const m = new T.Mesh(gs, mat(sgm % 2 ? c1 : c2)); m.scale.y = 1.2; g.add(m); }
+      const neck = new T.Mesh(new T.CylinderGeometry(.75, .45, .9, 8), mat(c1)); neck.position.y = -2.7; const bas = new T.Mesh(new T.BoxGeometry(.8, .6, .8), mat('#8A5A2B')); bas.position.y = -4.1;
+      [[-.35, -.35], [.35, -.35], [-.35, .35], [.35, .35]].forEach(([x, z]) => { const r = new T.Mesh(new T.CylinderGeometry(.03, .03, 1.2, 4), mat('#5C3B1A')); r.position.set(x, -3.4, z); g.add(r); });
+      g.add(neck, bas); g.userData = { a: k * 1.7, r: 46 + k * 9, y: 25 + k * 3, v: (.022 + k * .005) * (k % 2 ? -1 : 1), cx: (k - 1.5) * 8, cz: -8 }; scene.add(g); balloons.push(g); });
+  }
+  function propsTick(t, dt) {
+    mills.forEach((m, i) => { m.rotation.z += dt * (1.1 + i * .25); });
+    balloons.forEach(b => { const u = b.userData; u.a += dt * u.v; b.position.set(u.cx + Math.cos(u.a) * u.r, u.y + Math.sin(t * .6 + u.r) * .9, u.cz + Math.sin(u.a) * u.r * .55); b.rotation.y += dt * .12; });
+  }
   function init() {
     if (built) return;
     canvas = document.createElement('canvas'); canvas.className = 'world3d';
@@ -319,6 +379,7 @@ const World3D = (() => {
   function update({ part: pt, states, current, trainColor }) {
     const ids = CHAPTERS.filter(c => c.part === pt).map(c => c.id); if (pt === 2) ids.push('final');
     if (pt !== part || !curve) { part = pt; buildTrack(ids); }
+    props();
     if (trainColor) setTrainColor(trainColor);
     stations.forEach(s => {
       const st = states[s.id] || { state: 'other', title: '', sub: '' };
@@ -367,7 +428,7 @@ const World3D = (() => {
       }
     }
     smoke = smoke.filter(s => { s.life -= dt; s.m.position.y += dt * 1.6; s.m.scale.multiplyScalar(1 + dt * .9); s.m.material.opacity = Math.max(0, s.life / 2) * .8; if (s.life <= 0) { scene.remove(s.m); return false; } return true; });
-    clouds.forEach(c => { c.position.x += c.userData.v * dt; if (c.position.x > 110) c.position.x = -110; }); birdsTick(time);
+    clouds.forEach(c => { c.position.x += c.userData.v * dt; if (c.position.x > 110) c.position.x = -110; }); birdsTick(time); propsTick(time, dt);
     if (paused) return;
     const W2 = canvas.clientWidth / 2, H2 = canvas.clientHeight / 2;
     stations.forEach((s, i) => {

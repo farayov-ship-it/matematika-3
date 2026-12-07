@@ -68,7 +68,7 @@ function rankOf(xp) { let r = RANKS[0], i = 0; RANKS.forEach((x, k) => { if (xp 
 function avatarHTML(p, big) {
   const a = AVATARS.find(x => x.id === p.avatar) || AVATARS[0]; const hat = HATS.find(x => x.id === p.hat);
   const r = rankOf(p.xp); const pct = r.to > r.from ? Math.round(100 * (p.xp - r.from) / (r.to - r.from)) : 100;
-  return `<span class="ava${big ? ' big' : ''}${a.kid || PICS.AV[a.e] ? ' haskid' : ''}" style="--xp:${pct}"><span class="em">${a.kid ? kidSVG(a.id) : ico(a.e)}</span>${hat && hat.e ? `<span class="hat">${hat.e}</span>` : ''}</span>`;
+  return `<span class="ava${big ? ' big' : ''}${a.kid || PICS.AV[a.e] ? ' haskid' : ''}" style="--xp:${pct}"><span class="em">${a.kid ? kidSVG(a.id) : ico(a.e)}</span>${hat && hat.e ? `<span class="hat">${ico(hat.e)}</span>` : ''}</span>`;
 }
 
 /* ordered list of all levels for unlocking */
@@ -226,14 +226,14 @@ const Screens = {
         h('div.partseg', [1, 2].map(n => h('button' + (n === part ? '.on' : ''), { onclick: () => { Snd.click(); this.map(n); } }, n === 1 ? tr(L('I chorak', 'I четверть')) : tr(L('II chorak', 'II четверть'))))),
         h('div.grow'),
         h('div.hudr', p.streak > 1 ? h('div.chip.streak', '🔥 ', h('b', String(p.streak))) : null, coinChip(p), icBtn('gear', () => Screens.settings(), T('settings')))),
-      h('button.questbtn#questBtn', { onclick: () => { Snd.click(); showQuests(); } }, h('span.qi', '🎯'), h('span.qt', T('quests')), h('b', questsDone(p) + '/3'), h('span.qtrack', h('span.qfill', { style: { width: (questsDone(p) / 3 * 100) + '%' } }))),
+      h('button.questbtn#questBtn', { onclick: () => { Snd.click(); showQuests(); } }, h('span.qi', { html: ico('🎯', 26) }), h('span.qt', T('quests')), h('b', questsDone(p) + '/3'), h('span.qtrack', h('span.qfill', { style: { width: (questsDone(p) / 3 * 100) + '%' } }))),
       giftReady ? h('div.chestbtn', h('button.btn.ready', { onclick: () => dailyGift(true), title: T('dailyGift'), 'aria-label': T('dailyGift') }, '🎁')) : null,
       h('div.mapmascot', mascot(phrase.text, 'happy')),
       h('div.mapbottom',
         h('div.gbtns',
-          h('div.gbtn', h('button.btn.round', { onclick: () => { Snd.click(); this.collection(); }, 'aria-label': T('collection') }, '🏆'), h('span.t', T('collection'))),
-          h('div.gbtn', h('button.btn.round', { onclick: () => { Snd.click(); this.arcade(); }, 'aria-label': T('gamesBtn') }, '🎮'), h('span.t', T('gamesBtn'))),
-          h('div.gbtn', h('button.btn.round', { onclick: () => { Snd.click(); this.shop(); }, 'aria-label': T('shop') }, '🛍️'), h('span.t', T('shop')))),
+          h('div.gbtn', h('button.btn.round', { onclick: () => { Snd.click(); this.collection(); }, 'aria-label': T('collection'), html: ico('🏆', 34) }), h('span.t', T('collection'))),
+          h('div.gbtn', h('button.btn.round', { onclick: () => { Snd.click(); this.arcade(); }, 'aria-label': T('gamesBtn'), html: ico('🎮', 34) }), h('span.t', T('gamesBtn'))),
+          h('div.gbtn', h('button.btn.round', { onclick: () => { Snd.click(); this.shop(); }, 'aria-label': T('shop'), html: ico('🛍️', 34) }), h('span.t', T('shop')))),
         h('button.btn.cta', { onclick: () => { Snd.click(); if (nxt) { if (nxt.isBoss && !nxt.isFinal) { this.station(nxt.chapter); setTimeout(() => bossIntro(nxt), 250); } else playLevel(nxt); } else if (cur) this.station(cur); }, html: `<span class="play">${icon('play')}</span><span><b>${T('continueBtn')}</b><small>${esc(ctaSub)}</small></span>` })));
     if (window.THREE) {
       try { World3D.mount(ww, { part, states, current: curId, trainColor: null, onPick: pickSt }); }
@@ -271,7 +271,7 @@ const Screens = {
     });
     const bst = p.lessons[c.boss.key] || {}; const bun = isUnlocked(p, c.boss);
     path.append(h('button.node.boss' + (bun ? '' : '.locked') + (bst.done ? '.done' : ''), { onclick: () => { Snd.click(); if (!bun) { toast('🔒 ' + T('locked')); return; } bossIntro(c.boss); } },
-      h('div.disc', c.boss.monster, !bun ? h('span.lockm', { html: icon('lock') }) : null), h('div.ltitle', tr(c.boss.title)), h('small', tr(c.boss.name))));
+      h('div.disc.mon', { html: ico(c.boss.monster) }, !bun ? h('span.lockm', { html: icon('lock') }) : null), h('div.ltitle', tr(c.boss.title)), h('small', tr(c.boss.name))));
     const complete = chapterDone(p, c);
     const chest = h('button.chest' + (complete ? (p.postcards[c.id] ? '.opened' : '.ready') : '.closed'), {
       onclick: () => {
@@ -303,7 +303,7 @@ const Screens = {
     screen('results',
       h('div.resbox',
         h('h1', title),
-        r.boss ? h('div.bigemoji', r.win ? '🏆' : '🤝') : h('div.bigstars', [1, 2, 3].map(i => h('span.bs' + (r.stars >= i ? '.on' : ''), { style: { animationDelay: (i * .35) + 's' } }))),
+        r.boss ? h('div.bigemoji', { html: ico(r.win ? '🏆' : '🤝', 110) }) : h('div.bigstars', [1, 2, 3].map(i => h('span.bs' + (r.stars >= i ? '.on' : ''), { style: { animationDelay: (i * .35) + 's' } }))),
         mascot(msg, 'happy'),
         h('div.resstats',
           h('div', h('b', h('span.coin'), h('span#rcoins', '+0')), h('small', T('coins'))),
@@ -598,7 +598,7 @@ const Play = {
     this.rid = (this.rid || 0) + 1; Fields.reset(); this.attempts = 0; this.stepMist = 0; this.locked = false; this.hintLvl = 0; this.hinted = false; this.stepHit = false; this.revealed = false;
     const n = cfg.tasks.length, pct = k => (n > 1 ? 100 * k / (n - 1) : 0);
     const trainE = (TRAINS.find(x => x.id === p.train) || TRAINS[0]).e;
-    const ribbon = h('div.ribbon', h('div.rail', h('div.fill', { style: { width: pct(this.idx) + '%' } }), cfg.tasks.map((x, k) => h('div.stop' + (k < this.idx ? (this.res[k] === false ? '.retry' : '.done') : ''), { style: { left: pct(k) + '%' } })), h('div.tr', { style: { left: pct(this.idx) + '%' } }, trainE)));
+    const ribbon = h('div.ribbon', h('div.rail', h('div.fill', { style: { width: pct(this.idx) + '%' } }), cfg.tasks.map((x, k) => h('div.stop' + (k < this.idx ? (this.res[k] === false ? '.retry' : '.done') : ''), { style: { left: pct(k) + '%' } })), h('div.tr' + (PICS.has(trainE) ? '.svgtr' : ''), { style: { left: pct(this.idx) + '%' }, html: ico(trainE, 34) })));
     const card = h('div.card' + (t.src === 'gen' ? '.gen' : ''));
     this.mascotEl = h('div.cmascot.mascot', h('img.mimg.m-idle', { src: spriteOf('idle'), alt: T('mascotName'), 'data-mood': 'idle' }), h('div.bubble', tr(pick(PHRASES.start))));
     card.append(this.mascotEl);

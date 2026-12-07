@@ -896,3 +896,13 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 .bossarena .bossbg { position: absolute; inset: 0; } .bossbgsvg { width: 100%; height: 100%; display: block; }
 .bossarena::before { display: none; }
 .bossarena.win .bossbg { filter: hue-rotate(160deg) saturate(1.3) brightness(1.5); transition: filter 1.2s; }
+
+.ava .hat svg { width: 1.15em; height: 1.15em; display: block; filter: drop-shadow(0 2px 0 rgba(27,42,78,.18)); }
+.node .disc.mon { overflow: hidden; padding: 0; } .node .disc.mon > svg.kid { width: 100%; height: 100%; display: block; }
+.sitem .sie .icosvg { width: 62px; height: 62px; }
+.btn.round .icosvg { width: 34px; height: 34px; }
+.questbtn .qi svg { width: 26px; height: 26px; display: block; }
+.sw-v13 { display: none; }
+
+.tr.svgtr, .rtrain.svgtr { transform: none !important; } .tr.svgtr svg { display: block; width: 34px; height: 34px; margin-top: -6px; filter: drop-shadow(0 2px 0 rgba(27,42,78,.2)); }
+.rtrain.svgtr svg { width: 64px; height: 64px; display: block; }

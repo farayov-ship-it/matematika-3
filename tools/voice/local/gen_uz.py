@@ -3,6 +3,7 @@
 import os, sys, re, json, time, random
 sys.path[:0] = ['/data/navoiy-tts', '/data/CosyVoice/third_party/Matcha-TTS', '/data/CosyVoice']
 from common import *
+sys.modules['wetext'] = None  # xitoycha matn normalizatori kerak emas (modelscope'dan yuklashga urinib, vaqt yo'qotadi)
 import torch, soundfile as sf
 from cosyvoice.cli.cosyvoice import CosyVoice2
 from uztts.normalize import normalize
@@ -48,16 +49,16 @@ REF = {'cheer': HAPPY, 'warm': CALM, 'read': CALM, 'story': CALM}
 R = load_rep(); IT = pick_items('uz'); t0 = time.time(); n = 0
 for i, (k, tx, sty) in enumerate(IT):
     dst = f'/data/out/uz/{k}.wav'
-    if os.path.exists(dst) and f'uz:{k}' in R: continue
-    t = tx.strip(); t = t if re.search(r'[.!?:]$', t) else t + '.'
-    exp = 0.9 + len(tx) * 0.075          # kutilgan davomiylik; ancha uzun bo'lsa — kulgi/cho'zilish bor
+    t = speak_text(tx, 'uz'); t = t if re.search(r'[.!?:]$', t) else t + '.'
+    if os.path.exists(dst) and R.get(f'uz:{k}', {}).get('tts') == t: continue
+    exp = 0.9 + len(words(tx, 'uz')) * 0.068          # kutilgan davomiylik; ancha uzun bo'lsa — kulgi/cho'zilish bor
     best = None
     for sd in ((1986, 7, 42, 2024) if CUDA else (1986, 7)):
         tmp = '/data/out/uz/_t.wav'; d = gen(t, tmp, STYLE[sty][1], REF[sty], sd); sc, tr = score(tmp, tx, 'uz')
         q = sc - max(0, d - exp * 1.35) * 0.08 - (0.4 if d > exp * 2 + 1.5 else 0)
         if best is None or q > best[0]: best = (q, sd, tr, d, sc); os.replace(tmp, dst)
         if sc >= 0.78 and d <= exp * 1.35: break
-    R[f'uz:{k}'] = dict(q=round(best[0], 2), asr_score=round(best[4], 2), seed=best[1], asr=best[2], dur=round(best[3], 2), style=sty, text=tx); n += 1
+    R[f'uz:{k}'] = dict(q=round(best[0], 2), asr_score=round(best[4], 2), seed=best[1], asr=best[2], dur=round(best[3], 2), style=sty, text=tx, tts=t); n += 1
     if n % 10 == 0 or best[0] < 0.45 or MODE == 'sample': P(f'[uz {i+1}/{len(IT)}] {sty} q={best[0]:.2f} {best[3]:.1f}s | {tx[:70]} -> {best[2][:70]} ({time.time()-t0:.0f}s)')
     if n % 25 == 0: save_rep(R)
 save_rep(R); P('UZ_OK', n, 'ta yangi klip,', round(time.time() - t0), 's')

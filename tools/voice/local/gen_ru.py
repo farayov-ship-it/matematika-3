@@ -1,6 +1,10 @@
 # Ruscha: Chatterbox Multilingual. Ohang kuchi (exaggeration) uslubga qarab: maqtov — jonliroq, o'qish — xotirjamroq.
 import os, re, json, time, random, base64, subprocess, urllib.request
 from common import *
+try:
+    import num2words  # noqa
+except ImportError:
+    import subprocess, sys; subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-q', 'num2words'])
 import torch, soundfile as sf, numpy as np
 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 CUDA = torch.cuda.is_available(); DEV = 'cuda' if CUDA else 'cpu'
@@ -19,9 +23,9 @@ EX = {'cheer': (0.72, 0.4), 'warm': (0.5, 0.45), 'read': (0.45, 0.5), 'story': (
 R = load_rep(); IT = pick_items('ru'); t0 = time.time(); n = 0
 for i, (k, tx, sty) in enumerate(IT):
     dst = f'/data/out/ru/{k}.wav'
-    if os.path.exists(dst) and f'ru:{k}' in R: continue
-    t = tx.strip(); t = t if re.search(r'[.!?:]$', t) else t + ('!' if sty == 'cheer' else '.')
-    exp = 0.9 + len(tx) * 0.07; ex, cfg = EX[sty]; best = None
+    t = speak_text(tx, 'ru'); t = t if re.search(r'[.!?:]$', t) else t + ('!' if sty == 'cheer' else '.')
+    if os.path.exists(dst) and R.get(f'ru:{k}', {}).get('tts') == t: continue
+    exp = 0.9 + len(t) * 0.07; ex, cfg = EX[sty]; best = None
     for sd in ((1, 2, 3) if CUDA else (1,)):
         torch.manual_seed(sd); random.seed(sd)
         kw = dict(language_id='ru', exaggeration=ex, cfg_weight=cfg, temperature=0.8)
@@ -31,7 +35,7 @@ for i, (k, tx, sty) in enumerate(IT):
         q = sc - max(0, d - exp * 1.4) * 0.08 - (0.4 if d > exp * 2 + 1.5 else 0)
         if best is None or q > best[0]: best = (q, sd, tr, d, sc); os.replace(tmp, dst)
         if sc >= 0.82 and d <= exp * 1.4: break
-    R[f'ru:{k}'] = dict(q=round(best[0], 2), asr_score=round(best[4], 2), seed=best[1], asr=best[2], dur=round(best[3], 2), style=sty, text=tx); n += 1
+    R[f'ru:{k}'] = dict(q=round(best[0], 2), asr_score=round(best[4], 2), seed=best[1], asr=best[2], dur=round(best[3], 2), style=sty, text=tx, tts=t); n += 1
     if n % 10 == 0 or best[0] < 0.5 or MODE == 'sample': P(f'[ru {i+1}/{len(IT)}] {sty} q={best[0]:.2f} {best[3]:.1f}s | {tx[:70]} -> {best[2][:70]} ({time.time()-t0:.0f}s)')
     if n % 25 == 0: save_rep(R)
 save_rep(R); P('RU_OK', n, 'ta yangi klip,', round(time.time() - t0), 's')

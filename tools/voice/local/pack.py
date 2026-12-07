@@ -1,6 +1,10 @@
 # wav -> mp3 (mono, 40 kbit/s), ovoz balandligini tenglashtirish. sample: /work/namuna/, full: /work/audio/<til>/ + index.json
 import os, json, numpy as np, soundfile as sf, lameenc
 from common import *
+import subprocess
+if any(not os.path.exists(f'/data/out/uz/{k}.wav') for k, _, _ in pick_items('uz')) and not os.environ.get('NO_UZ_RETRY'):
+    P('--- o‘zbekcha kliplar yetishmayapti: gen_uz.py qayta ishga tushirilmoqda (envA)')
+    subprocess.run(['/data/envA/bin/python', '/work/gen_uz.py'], env=dict(os.environ, NO_UZ_RETRY='1', VIRTUAL_ENV='/data/envA', PATH='/data/envA/bin:' + os.environ['PATH']))
 R = load_rep()
 for L in ('uz', 'ru'):
     dst = f'/work/namuna/{L}' if MODE == 'sample' else f'/work/audio/{L}'; os.makedirs(dst, exist_ok=True); keys = []

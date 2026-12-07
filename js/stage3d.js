@@ -225,7 +225,7 @@ const Stage3D = (() => {
     if (mode === 'duel') {
       camel.position.set(-3.1, 0, 0); camel.rotation.y = .35; camel.scale.setScalar(.85); blob.position.x = -3.1;
       if (monster) { monster.position.set(3.0, 0, -.3); monster.rotation.y = -.35; const b2 = scene.userData.blob2 || (scene.userData.blob2 = blob.clone()); b2.position.set(3, .01, -.3); b2.scale.set(2, 1.5, 1); scene.add(b2); }
-      camera.fov = 30; camera.position.set(0, 3.4, 15.5); camera.lookAt(0, 1.7, 0);
+      camera.fov = 30; camera.position.set(0, 2.9, 12.6); camera.lookAt(0, 1.55, 0);
     } else {
       camel.position.set(0, 0, 0); camel.rotation.y = .3; camel.scale.setScalar(1); blob.position.x = 0; if (scene.userData.blob2) scene.remove(scene.userData.blob2);
       camera.fov = 30; camera.position.set(.3, 2.4, 9.5); camera.lookAt(0, 1.75, 0);

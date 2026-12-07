@@ -11,7 +11,7 @@ const Arcade = {
     ];
     screen('arcade', topbar(p, T('arcadeTitle')),
       mascot(tr(L('Darsdan keyin dam olamizmi? Bu o‘yinlarda ham tanga yig‘ish mumkin!', 'Отдохнём после урока? В этих играх тоже можно заработать монеты!'))),
-      h('div.agrid', games.map(([k, e, d, fn]) => h('button.agame', { onclick: () => { Snd.click(); fn(); } }, h('div.ae', e), h('b', T(k)), h('small', T(d)), h('div.abest', '🏆 ' + T('best') + ': ' + (p.best[k === 'shopGame' ? 'market' : k === 'clockGame' ? 'clock' : k] || 0))))),
+      h('div.agrid', games.map(([k, e, d, fn]) => h('button.agame', { onclick: () => { Snd.click(); fn(); } }, h('div.ae', { html: ico(e, 72) }), h('b', T(k)), h('small', T(d)), h('div.abest', '🏆 ' + T('best') + ': ' + (p.best[k === 'shopGame' ? 'market' : k === 'clockGame' ? 'clock' : k] || 0))))),
       h('div.spacer'), bottomNav('games'));
   },
   skillsUnlocked() {

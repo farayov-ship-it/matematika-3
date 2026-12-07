@@ -68,7 +68,7 @@ function rankOf(xp) { let r = RANKS[0], i = 0; RANKS.forEach((x, k) => { if (xp 
 function avatarHTML(p, big) {
   const a = AVATARS.find(x => x.id === p.avatar) || AVATARS[0]; const hat = HATS.find(x => x.id === p.hat);
   const r = rankOf(p.xp); const pct = r.to > r.from ? Math.round(100 * (p.xp - r.from) / (r.to - r.from)) : 100;
-  return `<span class="ava${big ? ' big' : ''}${a.kid ? ' haskid' : ''}" style="--xp:${pct}"><span class="em">${a.kid ? kidSVG(a.id) : a.e}</span>${hat && hat.e ? `<span class="hat">${hat.e}</span>` : ''}</span>`;
+  return `<span class="ava${big ? ' big' : ''}${a.kid || PICS.AV[a.e] ? ' haskid' : ''}" style="--xp:${pct}"><span class="em">${a.kid ? kidSVG(a.id) : ico(a.e)}</span>${hat && hat.e ? `<span class="hat">${hat.e}</span>` : ''}</span>`;
 }
 
 /* ordered list of all levels for unlocking */
@@ -333,7 +333,7 @@ const Screens = {
     items.forEach(it => {
       const own = p.owned.includes(it.id), on = p[field] === it.id;
       grid.append(h('div.sitem' + (on ? '.on' : ''),
-        it.kid ? h('div.sie', { html: kidSVG(it.id) }) : h('div.sie', it.e || '∅'), it.n ? h('div.sin', tr(it.n)) : null,
+        it.kid || PICS.AV[it.e] ? h('div.sie', { html: it.kid ? kidSVG(it.id) : ico(it.e) }) : h('div.sie' + (PICS.AV[it.e] ? '.av' : ''), { html: ico(it.e, 56) || '∅' }), it.n ? h('div.sin', tr(it.n)) : null,
         own ? h('button.btn' + (on ? '.on' : ''), { onclick: () => { p[field] = it.id; save(); Snd.click(); this.shop(tab); } }, on ? '✔ ' + T('wearing') : T('wear'))
           : h('button.btn.buy.sm', {
             onclick: e => {
@@ -361,7 +361,7 @@ const Screens = {
     else if (tab === 'facts') body = h('div.cardgrid', facts.map(l => p.cards[l.key]
       ? h('button.factmini', { onclick: () => showFact(l) }, h('b', l.cipher.letters.join('')), h('small', T('lesson', l.n) + (l.chapter.part === 2 ? ' · II' : '')))
       : h('div.factmini.locked', h('b', '🔐'), h('small', T('lesson', l.n) + (l.chapter.part === 2 ? ' · II' : '')))));
-    else body = h('div.badgegrid', BADGES.map(b => h('div.badge' + (p.badges[b.id] ? '.on' : ''), h('div.be', b.e), h('b', tr(b.n)), h('small', tr(b.d)))));
+    else body = h('div.badgegrid', BADGES.map(b => h('div.badge' + (p.badges[b.id] ? '.on' : ''), h('div.be', { html: ico(b.e, 58) }), h('b', tr(b.n)), h('small', tr(b.d)))));
     screen('collectionS', topbar(p, T('collection')),
       h('div.tabs', Object.keys(tabs).map(k => h('button.tab' + (k === tab ? '.on' : ''), { onclick: () => { Snd.click(); this.collection(k); } }, tabs[k]))),
       body, h('div.spacer'));
@@ -441,7 +441,7 @@ function checkBadges(silent) {
   const p = P(); const got = [];
   BADGES.forEach(b => { if (!p.badges[b.id] && b.test(p)) { p.badges[b.id] = Date.now(); got.push(b); } });
   save();
-  if (!silent) got.forEach((b, k) => setTimeout(() => { Snd.coin(); toast(`<span class="tb">${b.e}</span> <b>${T('newBadge')}</b><br>${tr(b.n)}`, 3500); }, 600 + k * 900));
+  if (!silent) got.forEach((b, k) => setTimeout(() => { Snd.coin(); toast(`<span class="tb">${ico(b.e, 34)}</span> <b>${T('newBadge')}</b><br>${tr(b.n)}`, 3500); }, 600 + k * 900));
   return got;
 }
 function touchStreak(p) {
@@ -497,7 +497,7 @@ function quest(kind, val = 1, max) {
   d.q.forEach(q => {
     if (q.id !== kind) return; const def = QUESTS[q.id]; if (q.prog >= def.g) return;
     q.prog = Math.min(def.g, max ? Math.max(q.prog, val) : q.prog + val);
-    if (q.prog >= def.g) { addCoins(20); setTimeout(() => { Snd.coin(); toast(`<span class="tb">${def.e}</span> <b>${T('questDone')}</b><br>${tr(def.n).replace('{0}', def.g)} · +20`, 3200); }, 400); }
+    if (q.prog >= def.g) { addCoins(20); setTimeout(() => { Snd.coin(); toast(`<span class="tb">${ico(def.e, 34)}</span> <b>${T('questDone')}</b><br>${tr(def.n).replace('{0}', def.g)} · +20`, 3200); }, 400); }
   });
   save(); updQuestBtn();
 }
@@ -506,7 +506,7 @@ function updQuestBtn() { const b = $('#questBtn'); const p = P(); if (!b || !p) 
 function showQuests() {
   const p = P(); const d = dailyQuests(p); const all = questsDone(p) === 3;
   const m = modal(h('div.quests', h('h2', '🎯 ' + T('quests')), h('p.note', T('questHint')),
-    d.q.map(q => { const def = QUESTS[q.id]; const done = q.prog >= def.g; return h('div.qcard' + (done ? '.done' : ''), h('div.qe', def.e), h('div.qbody', h('b', tr(def.n).replace('{0}', def.g)), h('div.qbar', h('div', { style: { width: (100 * q.prog / def.g) + '%' } })), h('small', `${q.prog}/${def.g} · +20`)), h('div.qcheck', done ? '✓' : '')); }),
+    d.q.map(q => { const def = QUESTS[q.id]; const done = q.prog >= def.g; return h('div.qcard' + (done ? '.done' : ''), h('div.qe', { html: ico(def.e, 40) }), h('div.qbody', h('b', tr(def.n).replace('{0}', def.g)), h('div.qbar', h('div', { style: { width: (100 * q.prog / def.g) + '%' } })), h('small', `${q.prog}/${def.g} · +20`)), h('div.qcheck', done ? '✓' : '')); }),
     h('div.qchest' + (all && !d.claimed ? '.ready' : d.claimed ? '.open' : ''), h('div.qce', d.claimed ? '📭' : '🎁'),
       all && !d.claimed ? h('button.btn.big.go', { onclick: e => { d.claimed = true; addCoins(100); addXP(50); save(); Snd.win(); Music.jingle('win'); FX.confetti(140); Anim.burst(e.currentTarget, 18); e.currentTarget.closest('.qchest').querySelector('.qce').textContent = '🪙'; e.currentTarget.remove(); updQuestBtn(); } }, T('questOpen') + ' · +100') : h('small', d.claimed ? '✓' : T('questLeft').replace('{0}', 3 - questsDone(p))))));
   Anim.stagger(m, '.qcard', 90, 150);
@@ -606,7 +606,7 @@ const Play = {
     const body = h('div.tbody'); card.append(body);
     const wfn = W[t.type] || W.num;
     this.widget = wfn(t, body);
-    const bossBar = boss ? h('div.bossarena', h('div.mstage', { 'data-mode': 'duel', 'data-monster': cfg.lvl.monster }),
+    const bossBar = boss ? h('div.bossarena', h('div.bossbg', { html: bossScene(Math.max(0, CHAPTERS.findIndex(c => c.boss === cfg.lvl))) }), h('div.mstage', { 'data-mode': 'duel', 'data-monster': cfg.lvl.monster }),
       h('div.hud', h('div.hearts#hearts', this.heartsEl()), h('div.hpbar', h('div#hp', { style: { width: (100 * this.bossHP / this.bossTotal) + '%' } })), h('div.hpnum#hpnum', `${Math.max(0, this.bossHP)}/${this.bossTotal}`)),
       h('div.bossname', tr(cfg.lvl.name))) : null;
     const tools = h('div.tools',
@@ -791,7 +791,7 @@ const Play = {
     } else { const st = p.lessons[key] || (p.lessons[key] = { stars: 0, plays: 0 }); st.plays = (st.plays || 0) + 1; addCoins(30); this.coins += 30; }
     addXP(xp);
     save();
-    checkBadges().forEach(b => rewards.push(h('div.rw', b.e + ' ' + tr(b.n))));
+    checkBadges().forEach(b => rewards.push(h('div.rw', { html: ico(b.e, 26) + ' ' + esc(tr(b.n)) })));
     const idx = LEVELS.indexOf(l); const nxt = LEVELS[idx + 1];
     Screens.results({
       lvl: l, boss, win: boss ? win : undefined, stars, coins: this.coins, xp, correct: this.correct, firstTry: this.firstTry, total, mistakes: this.mistakes, rewards,

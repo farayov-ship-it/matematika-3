@@ -1,5 +1,5 @@
 /* Offline cache — o‘yin internetsiz ham ishlaydi */
-const CACHE = 'm3kvest-v9';
+const CACHE = 'm3kvest-v10';
 const FILES = ["./", "index.html", "css/style.css", "vendor/three.min.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "js/core.js", "js/i18n.js", "js/visuals.js", "js/gen.js", "js/aids.js", "js/widgets.js", "js/content1.js", "js/content2.js", "js/content3.js", "js/music.js", "js/voice.js", "js/world3d.js", "js/stage3d.js", "js/anim.js", "js/avatars.js", "js/app.js", "js/arcade.js", "fonts/nunito-cyrillic-600-normal.woff2", "fonts/nunito-cyrillic-700-normal.woff2", "fonts/nunito-cyrillic-800-normal.woff2", "fonts/nunito-cyrillic-900-normal.woff2", "fonts/nunito-latin-600-normal.woff2", "fonts/nunito-latin-700-normal.woff2", "fonts/nunito-latin-800-normal.woff2", "fonts/nunito-latin-900-normal.woff2", "fonts/rubik-cyrillic-500-normal.woff2", "fonts/rubik-cyrillic-700-normal.woff2", "fonts/rubik-cyrillic-800-normal.woff2", "fonts/rubik-cyrillic-900-normal.woff2", "fonts/rubik-latin-500-normal.woff2", "fonts/rubik-latin-700-normal.woff2", "fonts/rubik-latin-800-normal.woff2", "fonts/rubik-latin-900-normal.woff2"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 const AUDIO = 'm3kvest-audio-1';

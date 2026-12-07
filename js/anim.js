@@ -4,7 +4,7 @@ const calmOn = () => document.documentElement.classList.contains('calm') || matc
 
 /* ---------- Bo‘tajon: kadrlar almashinuvi + CSS harakatlari ---------- */
 const Mascot = {
-  frame(m) { return (typeof Stage3D !== 'undefined') ? Stage3D.sprite(m) : ''; },
+  frame(m) { return mascotURL(m); },
   /* kayfiyat: idle | happy | think | help | talk */
   set(img, mood = 'idle', talkSec = 0) {
     if (!img) return;

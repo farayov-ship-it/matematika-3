@@ -111,7 +111,7 @@ function mountStage(root) {
   try { ok = window.THREE && Stage3D.mount(ms, ms.dataset.mode || 'solo', ms.dataset.monster); } catch (e) { console.warn(e); }
   if (!ok) ms.append(h('div.fallback', h('img.mimg', { src: spriteOf('idle'), alt: '' })));
 }
-const spriteOf = m => ((typeof Stage3D !== 'undefined') ? Stage3D.sprite(m) : '');
+const spriteOf = m => mascotURL(m);
 function applyCalm() { document.documentElement.classList.toggle('calm', !!Store.data.settings.calm); }
 /* Bo‘tajon gapiradi: pufakcha + mimika rasmi + ovoz */
 function speak(text, mood, opts = {}) {
@@ -283,7 +283,7 @@ const Screens = {
     const close = () => { sh.remove(); bg.remove(); if ((typeof World3D !== 'undefined')) World3D.pause(false); this.current = () => this.map(c.part); };
     const bg = h('div.sheetbg', { onclick: close });
     const sh = h('div.sheet', h('div.grip'),
-      h('div.sthead', { style: { '--sc': c.color } }, h('div.sthemoji', c.emoji), h('div', h('h2', tr(c.city)), h('p', tr(c.title)), h('small', tr(c.range))), icBtn('close', close, T('back'), '.xbtn')),
+      h('div.sthead', { style: { '--sc': c.color } }, h('div.sthemoji.scn', { html: cityScene(c.id) }), h('div', h('h2', tr(c.city)), h('p', tr(c.title)), h('small', tr(c.range))), icBtn('close', close, T('back'), '.xbtn')),
       mascot(tr(c.intro), 'happy', { sm: true }), h('h3.lhead', T('chooseLesson')), path,
       h('div.chestrow', chest, h('div', tr(L('Bekatni to‘liq tugating va otkritka oling!', 'Пройди всю станцию и получи открытку!')))));
     document.body.append(bg, sh); Anim.stagger(path, '.node', 70, 220);
@@ -356,8 +356,8 @@ const Screens = {
     const tabs = { post: T('postcards2') + ` ${Object.keys(p.postcards).length}/${CHAPTERS.length}`, facts: T('facts') + ` ${Object.keys(p.cards).length}/${facts.length}`, badges: T('badges') + ` ${Object.keys(p.badges).length}/${BADGES.length}` };
     let body;
     if (tab === 'post') body = h('div.cardgrid', CHAPTERS.map(c => p.postcards[c.id]
-      ? h('button.pcardmini', { style: { '--sc': c.color }, onclick: () => showPostcard(c) }, h('div.pe', c.emoji), h('b', tr(c.city)))
-      : h('div.pcardmini.locked', { style: { '--sc': c.color } }, h('div.pe', '❔'), h('b', tr(c.city)))));
+      ? h('button.pcardmini', { style: { '--sc': c.color }, onclick: () => showPostcard(c) }, h('div.pe.scn', { html: cityScene(c.id) }), h('b', tr(c.city)))
+      : h('div.pcardmini.locked', { style: { '--sc': c.color } }, h('div.pe.scn.lk', { html: cityScene(c.id) }), h('b', tr(c.city)))));
     else if (tab === 'facts') body = h('div.cardgrid', facts.map(l => p.cards[l.key]
       ? h('button.factmini', { onclick: () => showFact(l) }, h('b', l.cipher.letters.join('')), h('small', T('lesson', l.n) + (l.chapter.part === 2 ? ' · II' : '')))
       : h('div.factmini.locked', h('b', '🔐'), h('small', T('lesson', l.n) + (l.chapter.part === 2 ? ' · II' : '')))));
@@ -467,7 +467,7 @@ function travelTo(prevId, c) {
 function newStationCelebrate(c) {
   Snd.win(); Music.jingle('win'); FX.confetti(140);
   const m = modal(h('div.newst', { style: { '--sc': c.color } },
-    h('div.nsrays'), h('div.nsbadge', c.emoji), h('small.nstag', T('newStation')), h('h2', tr(c.city)), h('p', tr(c.title)),
+    h('div.nsrays'), h('div.nsbadge.scn', { html: cityScene(c.id) }), h('small.nstag', T('newStation')), h('h2', tr(c.city)), h('p', tr(c.title)),
     mascot(tr(c.intro), 'happy', { sm: true }),
     h('button.btn.big.go', { onclick: () => { m.close(); Screens.station(c); } }, T('goThere'), ic('next'))));
   Voice.say(T('newStation') + ' ' + tr(c.city));
@@ -527,7 +527,7 @@ function dailyGift() {
   setTimeout(() => Voice.say(tr(VOICE_MISC[4])), 900);
 }
 function showPostcard(c, isNew) {
-  modal(h('div.postcard', { style: { '--sc': c.color } }, isNew ? h('div.newtag', T('newCard')) : null, h('div.pcemoji', c.emoji), h('h2', tr(c.city)), h('p', tr(c.post)), isNew ? h('div.reward', '+150 🪙') : null), { onClose: () => Voice.stop() });
+  modal(h('div.postcard', { style: { '--sc': c.color } }, isNew ? h('div.newtag', T('newCard')) : null, h('div.pcemoji.scn', { html: cityScene(c.id) }), h('h2', tr(c.city)), h('p', tr(c.post)), isNew ? h('div.reward', '+150 🪙') : null), { onClose: () => Voice.stop() });
   Voice.say(tr(c.post));
 }
 function showFact(l) {

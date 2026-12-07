@@ -259,7 +259,7 @@ const CH3 = {
     ]),
     LS(20, 'O‘rganilganlarni takrorlash', 'Повторение изученного', ['subbig', 'addbig', 'time'], [
       XU(2, '12 280 + 10 160 − 15 120', lt, 'addbig'), XU(2, '9 700 − (3 935 + 1 762)', mtr, 'subbig'),
-      Q(3, 'A, B, C, D nuqtalar bir to‘g‘ri chiziqda: AB = 2 cm 7 mm, BC = 4 cm 3 mm, CD = 3 cm 5 mm. AD necha millimetr?', 'Точки A, B, C, D на одной прямой: AB = 2 см 7 мм, BC = 4 см 3 мм, CD = 3 см 5 мм. Сколько миллиметров AD?', 105, 'length', { unit: mm, vis: { k: 'segs', list: ['2 cm 7 mm', '4 cm 3 mm', '3 cm 5 mm'] } }),
+      Q(3, 'A, B, C, D nuqtalar bir to‘g‘ri chiziqda: AB = 2 cm 7 mm, BC = 4 cm 3 mm, CD = 3 cm 5 mm. AD necha millimetr?', 'Точки A, B, C, D на одной прямой: AB = 2 см 7 мм, BC = 4 см 3 мм, CD = 3 см 5 мм. Сколько миллиметров AD?', 105, 'length', { unit: mm, vis: { k: 'segs', straight: true, list: ['2 cm 7 mm', '4 cm 3 mm', '3 cm 5 mm'] } }),
       Q(4, 'Chustda sayyohlar 8 ta pichoq va pichoqlardan 4 marta ko‘p do‘ppi olishdi. Jami nechta buyum olishdi?', 'В Чусте туристы купили 8 ножей и в 4 раза больше тюбетеек. Сколько всего вещей?', 40),
       Q(5, 'Qamchiq dovonidan ish kunlari 22 300 ta, dam olish kunlari 1 500 ta kam avtomobil o‘tadi. Yakshanba va dushanba jami nechta?', 'Через перевал Камчик в будни проезжает 22 300 машин, а в выходные — на 1 500 меньше. Сколько за воскресенье и понедельник?', 43100, 'addbig'),
       Q(6, 'Chust do‘ppisining asosi kvadrat. Har bir tomonida 4 tadan naqsh, bitta naqsh 4 cm. Do‘ppining bir tomoni necha santimetr?', 'Основание чустской тюбетейки — квадрат. На каждой стороне 4 узора по 4 см. Какова длина стороны?', 16, 'tab', { unit: cm }),

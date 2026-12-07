@@ -60,7 +60,7 @@ const W = {};
 /* numeric answer */
 W.num = (task, root) => {
   root.append(promptBox(task, task.expr ? 'compute' : null));
-  const vis = makeVis(task.vis); if (vis) root.append(vis);
+  const vis = makeVis(task.vis || autoArt(task)); if (vis) root.append(vis);
   const row = h('div.ansrow');
   const oe = task.expr ? orderExprEl(task.expr) : null;
   if (task.expr) row.append(oe || h('span.expr.inl', prettyExpr(task.expr)), h('span.eqs', '='));
@@ -81,7 +81,7 @@ W.num = (task, root) => {
 /* equation with □ */
 W.eq = (task, root) => {
   root.append(promptBox(task, 'solveEq'));
-  const vis = makeVis(task.vis); if (vis) root.append(vis);
+  const vis = makeVis(task.vis || autoArt(task)); if (vis) root.append(vis);
   const row = h('div.ansrow.eqrow');
   let f;
   const parts = prettyExpr(task.expr).split('□');
@@ -113,7 +113,7 @@ W.cmp = (task, root) => {
 /* multiple choice */
 W.choice = (task, root) => {
   root.append(promptBox(task));
-  const vis = makeVis(task.vis); if (vis) root.append(vis);
+  const vis = makeVis(task.vis || autoArt(task)); if (vis) root.append(vis);
   const opts = task.opts.map(tr);
   const box = h('div.choices');
   opts.forEach((o, k) => box.append(h('button.choice', {
@@ -130,7 +130,7 @@ W.choice = (task, root) => {
 /* bir nechtasini tanlash: items, ok = to‘g‘ri indekslar */
 W.pick = (task, root) => {
   root.append(promptBox(task));
-  const vis = makeVis(task.vis); if (vis) root.append(vis);
+  const vis = makeVis(task.vis || autoArt(task)); if (vis) root.append(vis);
   const box = h('div.picks'); const sel = new Set();
   const btns = task.items.map((it, k) => { const b = h('button.pickb', { onclick: () => { if (b.disabled) return; Snd.key(); sel.has(k) ? sel.delete(k) : sel.add(k); b.classList.toggle('on', sel.has(k)); b.classList.remove('bad'); okb.classList.toggle('dis', sel.size === 0); } }, typeof it === 'number' ? fmt(it) : tr(it)); box.append(b); return b; });
   const okb = h('button.btn.big.go.dis.pickok', { onclick: () => { if (sel.size === 0) return; const want = new Set(task.ok); const ok = sel.size === want.size && [...sel].every(k => want.has(k)); btns.forEach((b, k) => { b.classList.remove('bad', 'good'); if (sel.has(k)) b.classList.add(want.has(k) ? 'good' : 'bad'); }); if (!ok) setTimeout(() => btns.forEach((b, k) => { if (b.classList.contains('bad')) { b.classList.remove('on'); sel.delete(k); } }), 500); Play.submit(ok, box); } }, '✔ ' + T('check'));
@@ -168,7 +168,7 @@ W.order = (task, root) => {
 /* division with remainder */
 W.qr = (task, root) => {
   root.append(promptBox(task, task.expr ? 'remDiv' : null));
-  const vis = makeVis(task.vis); if (vis) root.append(vis);
+  const vis = makeVis(task.vis || autoArt(task)); if (vis) root.append(vis);
   const row = h('div.ansrow');
   if (task.expr) row.append(h('span.expr.inl', prettyExpr(task.expr)), h('span.eqs', '='));
   const f1 = Fields.make({ max: 5 }), f2 = Fields.make({ max: 3, small: true });
@@ -188,7 +188,7 @@ W.qr = (task, root) => {
 /* duration hours/minutes */
 W.time = (task, root) => {
   root.append(promptBox(task));
-  const vis = makeVis(task.vis); if (vis) root.append(vis);
+  const vis = makeVis(task.vis || autoArt(task)); if (vis) root.append(vis);
   const f1 = Fields.make({ max: 2 }), f2 = Fields.make({ max: 2, small: true });
   root.append(h('div.ansrow', f1, h('span.unit', T('hours')), f2, h('span.unit', T('minutes'))));
   return {

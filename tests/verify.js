@@ -2,7 +2,7 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const el = () => ({ classList: { add() {}, remove() {}, toggle() {} }, append() {}, setAttribute() {}, addEventListener() {}, style: {} });
 const ctx = vm.createContext({ console, document: { addEventListener() {}, querySelector() {}, createElement: el }, window: {}, Node: function () {}, navigator: {}, location: { protocol: 'file:' }, localStorage: { getItem() { return null; }, setItem() {} }, Math, JSON, Date, setTimeout, clearTimeout, setInterval });
-for (const f of ['core', 'i18n', 'visuals', 'gen', 'widgets', 'content1', 'content2', 'content3'])
+for (const f of ['core', 'i18n', 'art', 'visuals', 'gen', 'widgets', 'content1', 'content2', 'content3'])
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace(/^const /gm, 'var ').replace(/^let /gm, 'var '), ctx, { filename: f });
 vm.runInContext(`
 let errors = 0, n = 0, words = [];

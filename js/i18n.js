@@ -188,12 +188,52 @@ const PHRASES = {
     { uz: 'Zo‘r!', ru: 'Здорово!' }, { uz: 'Barakalla!', ru: 'Молодец!' }, { uz: 'Ajoyib!', ru: 'Отлично!' },
     { uz: 'Sen haqiqiy matematiksan!', ru: 'Ты настоящий математик!' }, { uz: 'Aql bovar qilmaydi!', ru: 'Невероятно!' },
     { uz: 'Xuddi Al-Xorazmiydek!', ru: 'Прямо как аль-Хорезми!' }, { uz: 'Qoyil!', ru: 'Браво!' }, { uz: 'To‘ppa-to‘g‘ri!', ru: 'Точно в цель!' },
+    { uz: 'Juda yaxshi!', ru: 'Очень хорошо!' }, { uz: 'Mana bu ish!', ru: 'Вот это да!' }, { uz: 'Ofarin!', ru: 'Умница!' },
+    { uz: 'Xuddi shunday!', ru: 'Именно так!' }, { uz: 'Yashavor!', ru: 'Так держать!' }, { uz: 'Men sen bilan faxrlanaman!', ru: 'Я тобой горжусь!' },
+  ],
+  /* avval xato qilib, keyin to‘g‘ri topganda */
+  okAfter: [
+    { uz: 'Ana, uddalading!', ru: 'Вот видишь, получилось!' }, { uz: 'Ko‘rdingmi, qo‘lingdan keladi!', ru: 'Видишь, ты можешь!' },
+    { uz: 'Taslim bo‘lmading — barakalla!', ru: 'Не сдался — молодец!' }, { uz: 'Xatoni o‘zing tuzatding. Zo‘r!', ru: 'Ты сам исправил ошибку. Здорово!' },
+    { uz: 'Mana, endi to‘g‘ri!', ru: 'Вот теперь верно!' },
+  ],
+  combo3: [
+    { uz: 'Uchta ketma-ket! Shunday davom et!', ru: 'Три подряд! Так держать!' }, { uz: 'Qoyil, to‘xtamayapsan!', ru: 'Ого, тебя не остановить!' },
+  ],
+  combo5: [
+    { uz: 'Beshta ketma-ket xatosiz! Sen olovsan!', ru: 'Пять подряд без ошибок! Ты огонь!' }, { uz: 'Voy, qanday tez o‘ylaysan!', ru: 'Ух ты, как быстро ты думаешь!' },
+  ],
+  combo10: [
+    { uz: 'O‘nta ketma-ket! Haqiqiy chempion!', ru: 'Десять подряд! Настоящий чемпион!' }, { uz: 'Bunaqasini hali ko‘rmaganman! Ajoyib!', ru: 'Такого я ещё не видел! Великолепно!' },
   ],
   bad: [
     { uz: 'Hechqisi yo‘q, yana o‘ylab ko‘r!', ru: 'Ничего страшного, подумай ещё!' }, { uz: 'Shoshilma, sekin hisobla.', ru: 'Не спеши, считай спокойно.' },
     { uz: 'Yordam tugmasini bosib ko‘r!', ru: 'Попробуй нажать «Подсказка»!' }, { uz: 'Xato — bu ham o‘rganish!', ru: 'Ошибка — тоже учёба!' },
+    { uz: 'Sal qoldi! Yana bir urinib ko‘r.', ru: 'Почти! Попробуй ещё раз.' }, { uz: 'Hamma ham xato qiladi. Qani, yana bir bor!', ru: 'Все ошибаются. Давай ещё разок!' },
+    { uz: 'Xavotir olma, men yoningdaman.', ru: 'Не волнуйся, я рядом.' }, { uz: 'Diqqat bilan yana bir qarab chiq.', ru: 'Посмотри ещё раз внимательно.' },
+  ],
+  bad2: [
+    { uz: 'Bu qiyinroq ekan. Keling, yordamga qaraymiz.', ru: 'Это потруднее. Давай посмотрим подсказку.' }, { uz: 'Hali ham ulguramiz! Maslahatni o‘qib ko‘r.', ru: 'Ещё успеем! Прочитай подсказку.' },
+    { uz: 'Sen harakat qilyapsan — eng muhimi shu!', ru: 'Ты стараешься — это самое главное!' },
+  ],
+  reveal: [
+    { uz: 'Mayli, birga ko‘rib chiqamiz. Keyingisida albatta uddalaysan!', ru: 'Ничего, разберём вместе. В следующий раз точно получится!' },
+    { uz: 'Xafa bo‘lma. Javobga qara va eslab qol.', ru: 'Не огорчайся. Посмотри на ответ и запомни.' },
+    { uz: 'Bu safar chiqmadi, lekin sen bugun yangi narsa o‘rganding!', ru: 'В этот раз не вышло, зато сегодня ты узнал новое!' },
+    { uz: 'Hatto buyuk olimlar ham xato qilgan. Davom etamiz!', ru: 'Даже великие учёные ошибались. Идём дальше!' },
   ],
   start: [
     { uz: 'Qani, boshladik!', ru: 'Ну что, начинаем!' }, { uz: 'Diqqat bilan o‘qi!', ru: 'Читай внимательно!' }, { uz: 'Men senga ishonaman!', ru: 'Я в тебя верю!' },
+    { uz: 'Bugun zo‘r natija bo‘ladi, ko‘rasan!', ru: 'Сегодня будет отличный результат, вот увидишь!' }, { uz: 'Tayyormisan? Ketdik!', ru: 'Готов? Поехали!' },
+  ],
+  res3: [
+    { uz: 'Uchta yulduz! Sen bugun juda zo‘r ishlading!', ru: 'Три звезды! Сегодня ты поработал на славу!' }, { uz: 'A’lo natija! Seni tabriklayman!', ru: 'Отличный результат! Поздравляю!' },
+  ],
+  res2: [
+    { uz: 'Yaxshi natija! Yana ozgina mashq — va uchta yulduz seniki!', ru: 'Хороший результат! Ещё немного практики — и три звезды твои!' }, { uz: 'Barakalla, dars tugadi! Sen o‘sib boryapsan.', ru: 'Молодец, урок пройден! Ты растёшь.' },
+  ],
+  res1: [
+    { uz: 'Darsni oxirigacha yetkazding — bu katta ish! Yana bir marta urinsak, yanada yaxshi bo‘ladi.', ru: 'Ты дошёл до конца урока — это большое дело! Попробуем ещё раз, и будет лучше.' },
+    { uz: 'Bugun qiyin bo‘ldi, lekin sen taslim bo‘lmading. Men sen bilan faxrlanaman!', ru: 'Сегодня было трудно, но ты не сдался. Я тобой горжусь!' },
   ],
 };

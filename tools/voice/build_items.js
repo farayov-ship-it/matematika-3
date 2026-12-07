@@ -3,7 +3,7 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const el = () => ({ classList: { add() {}, remove() {}, toggle() {} }, append() {}, setAttribute() {}, addEventListener() {}, style: {} });
 const ctx = vm.createContext({ console, document: { addEventListener() {}, querySelector() {}, createElement: el }, window: {}, Node: function () {}, navigator: {}, location: { protocol: 'file:' }, localStorage: { getItem() { return null; }, setItem() {} }, Math, JSON, Date, setTimeout, clearTimeout, setInterval });
-for (const f of ['core', 'i18n', 'visuals', 'gen', 'widgets', 'content1', 'content2', 'music', 'voice'])
+for (const f of ['core', 'i18n', 'visuals', 'gen', 'widgets', 'content1', 'content2', 'content3', 'music', 'voice'])
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../../js', f + '.js'), 'utf8').replace(/^const /gm, 'var ').replace(/^let /gm, 'var '), ctx, { filename: f });
 const lines = vm.runInContext('collectVoiceLines()', ctx);
 const key = t => vm.runInContext('Voice.key(' + JSON.stringify(t) + ')', ctx);
@@ -21,7 +21,7 @@ function speakable(t, lang) {
 const out = {};
 for (const lang of ['uz', 'ru']) {
   const seen = new Set(); out[lang] = [];
-  for (const t of lines[lang]) { const k = key(t); if (seen.has(k)) continue; seen.add(k); out[lang].push([k, speakable(t, lang)]); }
+  for (const [t, st] of lines[lang]) { const k = key(t); if (seen.has(k)) continue; seen.add(k); out[lang].push([k, speakable(t, lang), st]); }
 }
 fs.writeFileSync(path.join(__dirname, 'items.json'), JSON.stringify(out, null, 0));
 console.log('uz:', out.uz.length, 'ru:', out.ru.length, 'ta matn');

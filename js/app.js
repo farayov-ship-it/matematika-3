@@ -298,7 +298,7 @@ const Screens = {
     const p = P();
     const helped = r.boss && !r.win;
     const title = r.boss ? (r.win ? T('bossWin') : T('bossHelped')) : T('levelDone');
-    const msg = r.boss ? (r.win ? T('bossWin') : T('bossHelped')) : r.stars === 3 ? T('greatJob') : T('levelDone');
+    const msg = r.boss ? (r.win ? T('bossWin') : T('bossHelped')) : tr(pick(PHRASES['res' + Math.min(3, Math.max(1, r.stars || 1))]));
     const nextBtn = r.next ? h('button.btn.big.go', { onclick: () => { Snd.click(); r.next(); } }, T('next'), ic('next')) : h('button.btn.big.go', { onclick: () => { Snd.click(); helped ? r.again() : r.back(); } }, helped ? T('again') : T('toMap'), ic(helped ? 'retry' : 'map'));
     screen('results',
       h('div.resbox',
@@ -641,12 +641,13 @@ const Play = {
     return { main, extra };
   },
   readTask() { if (!this.active) return; const { main, extra } = this.promptOf(this.task); const d = Voice.say(main, extra); if (d && window.THREE) Stage3D.talk(d); },
-  say(text, mood, silent) {
-    if (!this.mascotEl) return;
+  say(text, mood, silent, voiceText) {
+    if (!this.mascotEl) return 0;
     const b = $('.bubble', this.mascotEl); b.textContent = text; b.classList.remove('b-in'); void b.offsetWidth; b.classList.add('b-in');
-    const d = silent ? 0 : Voice.say(text.replace(/^💡 /, ''));
+    const d = silent ? 0 : Voice.say((voiceText || text).replace(/^💡 /, ''));
     Mascot.set($('img.mimg', this.mascotEl), mood || 'idle', Mascot.talkFor(text, d));
     if (d && window.THREE && this.cfg.mode === 'boss') Stage3D.talk(d);
+    return d;
   },
   okPressed() {
     if (this.revealed) { this.next(); return; }
@@ -677,7 +678,8 @@ const Play = {
       if (this.stepMist === 0 && this.attempts === 0) this.recordSkill(true);
       Snd.ok(); if (el) { Anim.burst(el, 14); FX.floatText(el, '+' + gain); FX.coinsTo(el, Math.min(8, 2 + Math.round(gain / 3))); }
       this.res[this.idx] = this.attempts === 0 && this.stepMist === 0;
-      this.say(tr(pick(PHRASES.ok)), 'happy', true);
+      const praise = first && [3, 5, 10].includes(this.combo) ? PHRASES['combo' + this.combo] : first && this.combo > 10 && this.combo % 5 === 0 ? PHRASES.combo10 : this.attempts > 0 || this.stepMist > 0 ? PHRASES.okAfter : PHRASES.ok;
+      const pd = this.say(tr(pick(praise)), 'happy', !Voice.hasPack()) || 0;
       if (boss) { if (window.THREE) Stage3D.setTyping(false); this.bossDamage(); }
       if (this.cfg.mode === 'mistakes') this.fixedIdx.push(this.idx);
       if (t.type === 'cipher' && this.cfg.lvl.key && !this.cfg.lvl.isBoss) {
@@ -686,7 +688,7 @@ const Play = {
         setTimeout(() => { Music.jingle('win'); FX.confetti(90); modal(h('div.factcard', isNew ? h('div.newtag', T('newCard')) : null, h('div.fword', t.letters.map(x => h('span', x))), h('p', tr(t.info))), { onClose: () => { Voice.stop(); this.next(); } }); Voice.say(tr(t.info)); }, 700);
         return;
       }
-      ((rid) => setTimeout(() => { if (rid === this.rid && this.active) this.next(); }, t.type === 'ldiv' || t.type === 'col' ? 1100 : 900))(this.rid);
+      ((rid) => setTimeout(() => { if (rid === this.rid && this.active) this.next(); }, Math.max(t.type === 'ldiv' || t.type === 'col' ? 1100 : 900, Math.min(3600, pd * 1000 + 150))))(this.rid);
     } else {
       const maxTries = this.widget.keypad ? 3 : 2;
       this.attempts++; this.mistakes++; this.combo = 0; this.updCombo(); Snd.bad(); if (el) FX.shake(el);
@@ -696,7 +698,7 @@ const Play = {
         this.locked = true; this.revealed = true;
         $$('.field.bad, .choice.bad').forEach(f => f.classList.remove('bad'));
         this.widget.reveal && this.widget.reveal();
-        this.say(T('answerWas', this.widget.answerText ? this.widget.answerText() : ''), 'think');
+        this.say(T('answerWas', this.widget.answerText ? this.widget.answerText() : ''), 'think', false, Voice.hasPack() ? tr(pick(PHRASES.reveal)) : null);
         if (t.hint && !$('.hintbox')) $('.card').append(h('div.hintbox', { html: icon('hint') + ' ' }, tr(t.hint)));
         const nb = h('button.btn.big.go.revealbtn', { onclick: () => { Snd.click(); this.next(); } }, T('understood'), ic('next'));
         const kp = $('.keypad', this.dock); if (kp) kp.replaceWith(nb); else this.dock.append(nb);
@@ -704,7 +706,7 @@ const Play = {
         if (this.cfg.mode === 'lesson' && this.requeued < 2 && t.skill && t.type !== 'cipher') { try { const g = genFor([t.skill]); if (g) { g.src = 'gen'; this.cfg.tasks.push(g); this.requeued++; } } catch (e) { } }
         if (boss) this.bossHit();
       } else {
-        this.say(tr(pick(PHRASES.bad)), 'think');
+        this.say(tr(pick(this.attempts >= 2 ? PHRASES.bad2 : PHRASES.bad)), 'think');
         if (this.attempts === maxTries - 1 && maxTries === 3) this.showHint(2);
       }
     }

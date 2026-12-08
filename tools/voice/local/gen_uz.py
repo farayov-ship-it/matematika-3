@@ -50,7 +50,8 @@ R = load_rep(); IT = pick_items('uz'); t0 = time.time(); n = 0
 for i, (k, tx, sty) in enumerate(IT):
     dst = f'/data/out/uz/{k}.wav'
     t = speak_text(tx, 'uz'); t = t if re.search(r'[.!?:]$', t) else t + '.'
-    if os.path.exists(dst) and R.get(f'uz:{k}', {}).get('tts') == t: continue
+    if os.path.exists(dst) and (f'uz:{k}' not in R or R[f'uz:{k}'].get('tts') == t):   # hisobot yo'qolgan bo'lsa ham tayyor klip qayta yaratilmaydi
+        R.setdefault(f'uz:{k}', dict(q=1, asr_score=1, seed=0, asr='', dur=0, style=sty, text=tx, tts=t)); continue
     exp = 0.9 + len(words(tx, 'uz')) * 0.068          # kutilgan davomiylik; ancha uzun bo'lsa — kulgi/cho'zilish bor
     best = None
     for sd in ((1986, 7, 42, 2024) if CUDA else (1986, 7)):

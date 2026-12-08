@@ -16,9 +16,14 @@ ITEMS = json.load(open('/work/items.json', encoding='utf-8'))
 REP = '/work/report.json'
 def P(*a): print(*a, flush=True)
 def load_rep():
-    try: return json.load(open(REP, encoding='utf-8'))
-    except Exception: return {}
-def save_rep(r): json.dump(r, open(REP, 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+    import time
+    for _ in range(6):          # boshqa jarayon yozayotgan bo'lsa, biroz kutib qayta o'qiymiz
+        try: return json.load(open(REP, encoding='utf-8'))
+        except FileNotFoundError: return {}
+        except Exception: time.sleep(1.5)
+    return {}
+def save_rep(r):
+    tmp = REP + '.tmp'; json.dump(r, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=0); os.replace(tmp, REP)
 def pick_items(lang):
     it = ITEMS[lang]
     if MODE != 'sample': return it

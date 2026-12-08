@@ -435,7 +435,7 @@ function addCoins(n) {
 }
 function addXP(n) {
   const p = P(); const before = rankOf(p.xp).i; p.xp += n; const after = rankOf(p.xp);
-  if (after.i > before) setTimeout(() => { Snd.win(); FX.confetti(150); modal(h('div.center', h('div.bigemoji', '🎖️'), h('h2', T('rank') + ': ' + tr(after.name)), mascot(tr(VOICE_MISC[1]), 'happy', { flat: true }))); Voice.say(tr(VOICE_MISC[1])); }, 900);
+  if (after.i > before) setTimeout(() => { Snd.win(); FX.confetti(150); modal(h('div.center', h('div.bigemoji', { html: ico('🎖️', 110) }), h('h2', T('rank') + ': ' + tr(after.name)), mascot(tr(VOICE_MISC[1]), 'happy', { flat: true }))); Voice.say(tr(VOICE_MISC[1])); }, 900);
 }
 function checkBadges(silent) {
   const p = P(); const got = [];

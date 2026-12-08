@@ -914,3 +914,18 @@ body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 .pcardmini .pe.scn.lk { filter: grayscale(1) brightness(1.15) contrast(.6) blur(1.5px); opacity: .7; }
 .nsbadge.scn { overflow: hidden; padding: 0; font-size: 0; }
 .postcard .pcemoji.scn { width: min(100%, 420px); aspect-ratio: 16 / 10; height: auto; margin: 0 auto 10px; border-radius: 18px; overflow: hidden; font-size: 0; border: 6px solid #fff; box-shadow: 0 8px 22px rgba(27,42,78,.22); transform: rotate(-1.5deg); }
+
+/* ===== v15: chizilgan olishuv sahnasi ===== */
+.stage2d { position: absolute; inset: 0; overflow: hidden; }
+.stage2d .shero, .stage2d .sboss { position: absolute; bottom: 7%; height: 80%; aspect-ratio: 200 / 230; transform-origin: 50% 100%; }
+.stage2d .shero { left: 24%; margin-left: calc(-1 * (80cqh * 200 / 230) / 2); animation: s2bob 2.6s ease-in-out infinite; }
+.stage2d .sboss { left: 76%; aspect-ratio: 140 / 240; height: 86%; animation: s2bob 3.1s ease-in-out -1.2s infinite; }
+.stage2d .shero, .stage2d .sboss { translate: -50% 0; margin-left: 0; }
+.stage2d .shero svg, .stage2d .sboss svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 0 rgba(0,0,0,.18)); }
+.stage2d .shero.typing { animation-duration: 1.1s; }
+.stage2d.solo .shero { left: 50%; height: 96%; bottom: 0; }
+.sorb { position: absolute; width: 44px; height: 44px; pointer-events: none; z-index: 3; filter: drop-shadow(0 0 10px rgba(255,220,90,.9)); } .sorb.bad { filter: drop-shadow(0 0 10px rgba(176,107,255,.9)); } .sorb svg { width: 100%; height: 100%; display: block; }
+.sspark { position: absolute; width: 10px; height: 10px; border-radius: 50%; pointer-events: none; z-index: 3; }
+@keyframes s2bob { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-2.5%) scaleY(1.02); } }
+.calm .stage2d .shero, .calm .stage2d .sboss { animation: none; }
+@media (prefers-reduced-motion: reduce) { .stage2d .shero, .stage2d .sboss { animation: none; } }

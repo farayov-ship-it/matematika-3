@@ -78,13 +78,6 @@ def uz_ref_text(name):
 def cut(src, dst, sec=10):
     subprocess.run(f'ffmpeg -loglevel error -y -i "{src}" -t {sec} -ar 24000 -ac 1 "{dst}"', shell=True)
 os.makedirs('/data/out/refs', exist_ok=True)
-def uz2cyr(t):
-    """O'zbekcha namuna matnini kirillchaga o'giradi (ruscha model uchun; davomiylik hisobi ham to'g'ri chiqadi)."""
-    t = t.lower()
-    for a in "ʻ’`‘": t = t.replace(a, "'")
-    for a, b in (("o'", 'у'), ("g'", 'г'), ('sh', 'ш'), ('ch', 'ч'), ('ng', 'нг'), ('yo', 'ё'), ('yu', 'ю'), ('ya', 'я'), ('ye', 'е'), ('ts', 'ц')): t = t.replace(a, b)
-    t = t.replace("'", '')
-    return t.translate(str.maketrans('abdefghijklmnopqrstuvxyz', 'абдефгхижклмнопкрстувхйз'))
 def dur_of(p): x, sr = sf.read(p); return len(x) / sr
 def refs_for(variant):
     if variant == 'A':
@@ -102,17 +95,21 @@ def refs_for(variant):
         if not os.path.exists('/data/out/refs/ru_calm.wav'): sil_gen(accent(rt2), '/data/out/refs/ru_calm.wav', 'xenia', 'medium', 'medium')
         c = ('/data/out/refs/ru_calm.wav', accent(rt2)); return {'cheer': ('/data/out/refs/ru_cheer.wav', accent(rt1)), 'warm': c, 'read': c, 'story': c}
     return None
-def make(variant, tx, sty, dst):
-    t = prep(tx, sty); exp = 0.8 + len(t.replace('+', '')) * 0.062; best = None
+def make(variant, tx, sty, dst, old=None):
+    """old berilsa — sifatsiz klipga qayta urinish: boshqa seedlar, faqat yaxshiroq chiqsa almashtiriladi."""
+    t = prep(tx, sty); plain = speak_text(tx, 'ru'); exp = 0.8 + len(t.replace('+', '')) * 0.062; best = None
     if variant == 'C':
-        d = sil_gen(t, dst, 'xenia', 'fast' if sty == 'cheer' else 'medium', 'high' if sty == 'cheer' else 'medium'); sc, tr = score(dst, tx, 'ru'); return dict(q=round(sc, 2), asr_score=round(sc, 2), seed=0, asr=tr, dur=round(d, 2), style=sty, text=tx, tts=t)
+        d = sil_gen(t, dst, 'xenia', 'fast' if sty == 'cheer' else 'medium', 'high' if sty == 'cheer' else 'medium'); sc, tr = score(dst, plain, 'ru'); return dict(q=round(sc, 2), asr_score=round(sc, 2), seed=0, asr=tr, dur=round(d, 2), style=sty, text=tx, tts=t)
     rf = refs_for(variant)[sty]; tmp = dst + '.tmp.wav'
-    for sd in ((1, 2, 3) if CUDA else (1,)):
-        d = f5_gen(t, tmp, rf[0], rf[1], sd, speed=1.08 if sty == 'cheer' else 1.03); sc, tr = score(tmp, tx, 'ru')
+    short = len(re.sub(r'[^а-яё]', '', plain.lower())) <= 12          # juda qisqa so'zlar tez va "yutilib" chiqadi — sekinroq aytamiz
+    sp = 0.82 if short else 1.08 if sty == 'cheer' else 1.03
+    if old: best = (old['q'], old.get('seed', 0), old.get('asr', ''), old.get('dur', 0), old.get('asr_score', 0))
+    for sd in ((4, 5, 6, 7) if old else (1, 2, 3) if CUDA else (1,)):
+        d = f5_gen(t, tmp, rf[0], rf[1], sd, speed=sp); sc, tr = score(tmp, plain, 'ru')
         q = sc - max(0, d - exp * 1.4) * 0.08 - (0.4 if d > exp * 2 + 1.5 or d < exp * 0.45 else 0)
         if best is None or q > best[0]: best = (q, sd, tr, d, sc); os.replace(tmp, dst)
         if sc >= 0.88 and exp * 0.5 <= d <= exp * 1.4: break
-    return dict(q=round(best[0], 2), asr_score=round(best[4], 2), seed=best[1], asr=best[2], dur=round(best[3], 2), style=sty, text=tx, tts=t)
+    return dict(q=round(best[0], 2), asr_score=round(best[4], 2), seed=best[1], asr=best[2], dur=round(best[3], 2), style=sty, text=tx, tts=t, retried=1 if old else 0)
 if MODE == 'sample':
     IT = pick_items('ru'); IT = [IT[i] for i in (0, 1, 3, 5, 8, 9, 10, 12, 13, 14) if i < len(IT)]
     for V in 'ABC':
@@ -130,8 +127,10 @@ else:
     P('RU variant:', V); os.makedirs('/data/out/ru', exist_ok=True); R = load_rep(); IT = pick_items('ru'); t0 = time.time(); n = 0
     for i, (k, tx, sty) in enumerate(IT):
         dst = f'/data/out/ru/{k}.wav'; key = f'ru:{k}'
-        if os.path.exists(dst) and R.get(key, {}).get('tts') == prep(tx, sty) and R[key].get('variant') == V: continue
-        r = make(V, tx, sty, dst); r['variant'] = V; R[key] = r; n += 1
+        o = R.get(key, {}); same = os.path.exists(dst) and o.get('tts') == prep(tx, sty) and o.get('variant') == V
+        retry = same and o.get('q', 1) < 0.6 and not o.get('retried')
+        if same and not retry: continue
+        r = make(V, tx, sty, dst, o if retry else None); r['variant'] = V; R[key] = r; n += 1
         if n % 10 == 0 or r['q'] < 0.5: P(f'[ru {i+1}/{len(IT)}] {sty} q={r["q"]:.2f} {r["dur"]:.1f}s | {tx[:60]} -> {r["asr"][:60]} ({time.time()-t0:.0f}s)')
         if n % 25 == 0: save_rep(R)
     save_rep(R); P('RU_OK', n, 'ta yangi klip,', round(time.time() - t0), 's')

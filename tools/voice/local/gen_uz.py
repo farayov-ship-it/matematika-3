@@ -50,16 +50,19 @@ R = load_rep(); IT = pick_items('uz'); t0 = time.time(); n = 0
 for i, (k, tx, sty) in enumerate(IT):
     dst = f'/data/out/uz/{k}.wav'
     t = speak_text(tx, 'uz'); t = t if re.search(r'[.!?:]$', t) else t + '.'
-    if os.path.exists(dst) and (f'uz:{k}' not in R or R[f'uz:{k}'].get('tts') == t):   # hisobot yo'qolgan bo'lsa ham tayyor klip qayta yaratilmaydi
+    old = R.get(f'uz:{k}')
+    same = os.path.exists(dst) and (old is None or old.get('tts') == t)      # hisobot yo'qolgan bo'lsa ham tayyor klip qayta yaratilmaydi
+    retry = bool(same and old and old.get('seed') and old.get('q', 1) < 0.4 and not old.get('retried'))   # sifatsiz chiqqan klipga yana bir imkon (boshqa seedlar)
+    if same and not retry:
         R.setdefault(f'uz:{k}', dict(q=1, asr_score=1, seed=0, asr='', dur=0, style=sty, text=tx, tts=t)); continue
-    exp = 0.9 + len(words(tx, 'uz')) * 0.068          # kutilgan davomiylik; ancha uzun bo'lsa — kulgi/cho'zilish bor
-    best = None
-    for sd in ((1986, 7, 42, 2024) if CUDA else (1986, 7)):
-        tmp = '/data/out/uz/_t.wav'; d = gen(t, tmp, STYLE[sty][1], REF[sty], sd); sc, tr = score(tmp, tx, 'uz')
+    exp = 0.9 + len(words(t, 'uz')) * 0.068          # kutilgan davomiylik; ancha uzun bo'lsa — kulgi/cho'zilish bor
+    best = (old['q'], old['seed'], old.get('asr', ''), old.get('dur', 0), old.get('asr_score', 0)) if retry else None
+    for sd in ((11, 23, 77) if retry else (1986, 7, 42, 2024) if CUDA else (1986, 7)):
+        tmp = '/data/out/uz/_t.wav'; d = gen(t, tmp, STYLE[sty][1], REF[sty], sd); sc, tr = score(tmp, t, 'uz')
         q = sc - max(0, d - exp * 1.35) * 0.08 - (0.4 if d > exp * 2 + 1.5 else 0)
         if best is None or q > best[0]: best = (q, sd, tr, d, sc); os.replace(tmp, dst)
         if sc >= 0.78 and d <= exp * 1.35: break
-    R[f'uz:{k}'] = dict(q=round(best[0], 2), asr_score=round(best[4], 2), seed=best[1], asr=best[2], dur=round(best[3], 2), style=sty, text=tx, tts=t); n += 1
+    R[f'uz:{k}'] = dict(q=round(best[0], 2), asr_score=round(best[4], 2), seed=best[1], asr=best[2], dur=round(best[3], 2), style=sty, text=tx, tts=t, retried=1 if retry else 0); n += 1
     if n % 10 == 0 or best[0] < 0.45 or MODE == 'sample': P(f'[uz {i+1}/{len(IT)}] {sty} q={best[0]:.2f} {best[3]:.1f}s | {tx[:70]} -> {best[2][:70]} ({time.time()-t0:.0f}s)')
     if n % 25 == 0: save_rep(R)
 save_rep(R); P('UZ_OK', n, 'ta yangi klip,', round(time.time() - t0), 's')

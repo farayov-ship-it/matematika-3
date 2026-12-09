@@ -61,15 +61,58 @@ def _ru_number(m):
         if n % 10 == 2 and re.search(r'[ыи]$', nxt) and not re.search(r'(ами|ями)$', nxt): g = 'f'
         if n % 10 == 1 and re.search(r'[ая]$', nxt): g = 'f'
         if n % 10 == 1 and re.search(r'[ое]$', nxt) and len(nxt) > 3: g = 'n'
-    return (m.group(1) + ' ' if m.group(1) else '') + ru_num(num, case, g) + (' ' + m.group(3) if m.group(3) else '')
+    return (m.group(1) + ' ' if m.group(1) else '') + ru_num(num, case, g)
 _RU_UNITS = {'см': ('сантиметр', 'сантиметра', 'сантиметров'), 'мм': ('миллиметр', 'миллиметра', 'миллиметров'), 'дм': ('дециметр', 'дециметра', 'дециметров'),
              'км': ('километр', 'километра', 'километров'), 'кг': ('килограмм', 'килограмма', 'килограммов'), 'м': ('метр', 'метра', 'метров'),
              'л': ('литр', 'литра', 'литров'), 'г': ('грамм', 'грамма', 'граммов'), 'ч': ('час', 'часа', 'часов'), 'мин': ('минута', 'минуты', 'минут'), 'с': ('секунда', 'секунды', 'секунд')}
 def _pl(n, f):
     n = int(n) % 100
     return f[2] if 10 < n < 20 else f[0] if n % 10 == 1 else f[1] if 1 < n % 10 < 5 else f[2]
+_LN = {'uz': dict(A='a', B='be', C='se', D='de', E='e', H='ha', I='i', K='ka', L='el', M='em', N='en', O='o', P='pe', Q='qe', R='er', T='te', U='u', V='ve', X='iks', Y='ye'),
+       'ru': dict(A='а', B='бэ', C='цэ', D='дэ', E='е', H='аш', I='и', K='ка', L='эль', M='эм', N='эн', O='о', P='пэ', Q='ку', R='эр', T='тэ', U='у', V='вэ', X='икс', Y='игрек')}
+def uz2cyr(t):
+    """O'zbekcha so'zni kirillchaga o'giradi (ruscha model lotin harflarini o'qiy olmaydi)."""
+    t = t.lower()
+    for a in "ʻ’`‘": t = t.replace(a, "'")
+    for a, b in (("o'", 'у'), ("g'", 'г'), ('sh', 'ш'), ('ch', 'ч'), ('ng', 'нг'), ('yo', 'ё'), ('yu', 'ю'), ('ya', 'я'), ('ye', 'е'), ('ts', 'ц')): t = t.replace(a, b)
+    t = t.replace("'", '')
+    return t.translate(str.maketrans('abdefghijklmnopqrstuvwxyz', 'абдефгхижклмнопкрстуввхйз'))
+def _pre(t, lang):
+    """Ovozda o'qib bo'lmaydigan yozuvlarni (so'roq belgisi, rim raqamlari, harflar, uzun ro'yxatlar) tabiiy gapga aylantiradi."""
+    uz = lang == 'uz'; s = t.strip()
+    if len(re.findall(r'\b\d\d:\d\d\b', s)) >= 6: return 'Bunday vaqtlar ro‘yxati ekranda. Ularni sanab chiqing.' if uz else 'Список таких времён — на экране. Посчитай их.'
+    s = re.sub(r'\s*(Tartib|Порядок): \d[\d ,]*\.?$', ' Tartib ekranda ko‘rsatilgan.' if uz else ' Порядок показан на экране.', s)
+    if re.match(r'(Rim raqamlari|Римские цифры): ', s): return 'Rim raqamlari bilan yozilgan ifodani hisoblang.' if uz else 'Вычисли выражение, записанное римскими цифрами.'
+    s = re.sub(r'^(Gugurt cho‘plari|Спички): [IVXLC+= ]+\.', 'Gugurt cho‘plaridan rim raqamlari bilan tenglik tuzilgan.' if uz else 'Из спичек выложено равенство римскими цифрами.', s)
+    if uz: s = re.sub(r'\bII\b(?= [a-z])', 'ikkinchi', s); s = re.sub(r'\bI\b(?= [a-z])', 'birinchi', s)
+    else:
+        for a, b in (('В I магазин', 'В первый магазин'), ('во II —', 'во второй —'), ('На I прилавке', 'На первом прилавке'), ('на II —', 'на втором —'), ('II смена', 'вторая смена'), ('I смена', 'первая смена')): s = s.replace(a, b)
+        s = s.replace('(в см²)', 'в квадратных сантиметрах').replace('(в см)', 'в сантиметрах')
+        s = re.sub(r'(\d+)\s?(см|мм|дм|км|м)²', lambda m: f"{m.group(1)} {_pl(m.group(1), ('квадратный', 'квадратных', 'квадратных'))} {_pl(m.group(1), _RU_UNITS[m.group(2)])}", s)
+    if uz: s = re.sub(r'(cm|santimetr|dm|detsimetr|m|metr)²', lambda m: 'kvadrat ' + {'cm': 'santimetr', 'dm': 'detsimetr', 'm': 'metr'}.get(m.group(1), m.group(1)), s)
+    s = re.sub(r'\)\s*(?=[?.,!;:])', '', s)                                    # "a)?" -> "a?"
+    s = re.sub(r'=\s*\?\s*$', '— necha bo‘ladi?' if uz else '— сколько будет?', s)
+    s = re.sub(r'→\s*\?\s*$', '. Natija qanday bo‘ladi?' if uz else '. Что получится?', s)
+    s = re.sub(r',\s*\?\s*$', ', keyingi son qaysi?' if uz else ', какое число дальше?', s)
+    s = re.sub(r'(?<=\d) \? (?=\d)', ', belgi, ' if uz else ', знак, ', s)
+    s = re.sub(r'(?<=\s)\?(?=\s)', 'noma’lum son' if uz else 'неизвестное число', s)
+    s = re.sub(r'(?<=[\s(])[−-](?=\d)', 'ayirish ' if uz else 'минус ', s)
+    s = re.sub(r'(?<![\d-])(\d+)-(\d+)(?![\d-])(?!-?[a-zа-я])', r'\1 va \2' if uz else r'\1 и \2', s)
+    s = re.sub(r'(?<=\d)-(?=\d)', ' ', s)
+    s = re.sub(r',?\s*…\s*$', ' va hokazo.' if uz else ' и так далее.', s)
+    # harflar: AB, IX, A, T ... -> harf nomlari; ruschada lotincha so'zlar kirillchaga
+    if uz:
+        s = re.sub(r'(?<![A-Za-z‘’])([A-Z]{2}|[BCDHKLMNPQRTVXY])(?![A-Za-z‘’])', lambda m: ' '.join(_LN['uz'].get(c, c) for c in m.group(1)), s)
+        s = re.sub(r'(?<![A-Za-z‘’])([bcxy])(?![A-Za-z‘’])', lambda m: {'b': 'be', 'c': 'se', 'x': 'iks', 'y': 'igrek'}[m.group(1)], s)
+        s = re.sub(r'\b[A-Z‘’]{3,}\b', lambda m: m.group(0).lower(), s)
+    else:
+        s = re.sub(r'\b([a-z]) см\b', r'\1 сантиметров', s)
+        s = re.sub(r'(?<![A-Za-z‘’])([A-Za-z]{1,2})(?![A-Za-z‘’])', lambda m: ' '.join(_LN['ru'].get(c.upper(), c) for c in m.group(1)), s)
+        s = re.sub(r"[A-Za-z][A-Za-z‘’'-]{2,}", lambda m: uz2cyr(m.group(0)), s)
+    return s
 def speak_text(t, lang):
     """Belgilar, vaqt va (ruscha uchun) sonlar/birliklarni so'z bilan yozadi."""
+    t = _pre(t, lang)
     s = ' ' + t + ' '
     s = s.replace('…', '.').replace('→', ',').replace('×', ' karra ' if lang == 'uz' else ' умножить на ').replace('(', ' ').replace(')', ' ')
     s = re.sub(r'\s\+\s?(?=\d|[a-zа-я□?])', ' qo‘shuv ' if lang == 'uz' else ' плюс ', s)
@@ -82,7 +125,7 @@ def speak_text(t, lang):
         for a, b in (('cm', 'santimetr'), ('mm', 'millimetr'), ('dm', 'detsimetr'), ('km', 'kilometr'), ('kg', 'kilogramm')): s = re.sub(r'\b' + a + r'\b', b, s)
     if lang == 'ru':
         s = re.sub(r'(\d+)\s?(см|мм|дм|км|кг|мин|м|л|г|ч|с)²?(?![а-яёa-z])', lambda m: f"{m.group(1)} {_pl(m.group(1), _RU_UNITS[m.group(2)])}", s)
-        for _ in range(2): s = re.sub(r'(?:(?<![а-яёА-ЯЁ])([а-яёА-ЯЁ]+) )?(?<!\d)(\d+)(?: ([а-яёА-ЯЁ]+))?', _ru_number, s)
+        for _ in range(2): s = re.sub(r'(?:(?<![а-яёА-ЯЁ])([а-яёА-ЯЁ]+) )?(?<!\d)(\d+)(?:(?= ([а-яёА-ЯЁ]+))|)', _ru_number, s)
         s = s.replace(' минута ', ' минута ').replace('одна час', 'один час')
     return re.sub(r'\s+', ' ', s).replace(' ,', ',').replace(' .', '.').strip()
 def words(s, lang):
